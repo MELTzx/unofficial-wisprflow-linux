@@ -1,0 +1,1946 @@
+{
+ "flow_api.v1.Version": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "major",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "minor",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "patch",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Client": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "name",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "platform",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Platform\",Te,\"PLATFORM_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "version",
+    "kind": "\"message\"",
+    "T": "()=>Ne",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.App": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "name",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "bundle_id",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "url",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "type",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.AppType\",Be,\"APP_TYPE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Textbox": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "contents",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "before_text",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "selected_text",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "after_text",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.DynamicVocabulary": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "screen_content_ax",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "screen_content_ocr",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "variable_names",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "file_names",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.ChatMessage": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "role",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.ChatRole\",De,\"CHAT_ROLE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "content",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "sender_id",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Conversation": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "id",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "participants",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "messages",
+    "kind": "\"message\"",
+    "T": "()=>qe",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Context": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "app",
+    "kind": "\"message\"",
+    "T": "()=>xe",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "textbox",
+    "kind": "\"message\"",
+    "T": "()=>Le",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "vocabulary",
+    "kind": "\"message\"",
+    "T": "()=>Pe",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "user_identifier",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "content_text",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 6,
+    "name": "content_html",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 7,
+    "name": "session_dictation_apps",
+    "kind": "\"message\"",
+    "T": "()=>xe",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 8,
+    "name": "screenshot",
+    "kind": "\"scalar\"",
+    "T": "12",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 9,
+    "name": "conversation",
+    "kind": "\"message\"",
+    "T": "()=>We",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Metadata": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "user_id",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "session_id",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "request_id",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "audio_encoding",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.AudioEncoding\",Ue,\"AUDIO_ENCODING_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "environment",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Environment\",je,\"ENVIRONMENT_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 6,
+    "name": "client",
+    "kind": "\"message\"",
+    "T": "()=>Re",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 7,
+    "name": "debug",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 8,
+    "name": "referral_code",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 9,
+    "name": "always_wait_scribe",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.GeneralWritingStyle": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "other",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.WritingStyle\",He,\"WRITING_STYLE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "personal",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.WritingStyle\",He,\"WRITING_STYLE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "work",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.WritingStyle\",He,\"WRITING_STYLE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "email",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.WritingStyle\",He,\"WRITING_STYLE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.TaggingStyle": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "slack",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.SignatureStyle": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "flow_signature_prefix",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.FlowSignaturePrefix\",Ge,\"FLOW_SIGNATURE_PREFIX_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "flow_signature_hyperlink",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "sign_emails",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.StyleConfig": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "general_style",
+    "kind": "\"message\"",
+    "T": "()=>$e",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "override_style",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.WritingStyle\",He,\"WRITING_STYLE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "tagging",
+    "kind": "\"message\"",
+    "T": "()=>Ke",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "signature",
+    "kind": "\"message\"",
+    "T": "()=>Ye",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "editing_strength",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.EditingStrength\",Ve,\"EDITING_STRENGTH_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.AudioPackets": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "items",
+    "kind": "\"scalar\"",
+    "T": "12",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.AudioFile": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "data",
+    "kind": "\"scalar\"",
+    "T": "12",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Payload": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "audio_packets",
+    "kind": "\"message\"",
+    "T": "()=>Je",
+    "repeat": null,
+    "opt": null,
+    "oneof": "\"audio\"",
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "audio_file",
+    "kind": "\"message\"",
+    "T": "()=>et",
+    "repeat": null,
+    "opt": null,
+    "oneof": "\"audio\"",
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Text": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "content",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "num_tokens",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "languages",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Language\",rt.T,\"LANGUAGE_\"]",
+    "repeat": "1",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Progress": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "transcriber",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "transcriber_finished",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "formatter",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "formatter_finished",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "post_processing_finished",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.UserActions": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "check_mic",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "check_language",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Language\",rt.T,\"LANGUAGE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.WordAlignment": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "word",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "score",
+    "kind": "\"scalar\"",
+    "T": "2",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.CandidateBeam": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "text",
+    "kind": "\"message\"",
+    "T": "()=>st",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "score",
+    "kind": "\"scalar\"",
+    "T": "2",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "confidence",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Confidence\",it,\"CONFIDENCE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "origin",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Origin\",ot,\"ORIGIN_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "alignment_score",
+    "kind": "\"scalar\"",
+    "T": "2",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 6,
+    "name": "original_text",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 7,
+    "name": "word_alignments",
+    "kind": "\"message\"",
+    "T": "()=>lt",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.State": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "progress",
+    "kind": "\"message\"",
+    "T": "()=>at",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "raw_text",
+    "kind": "\"message\"",
+    "T": "()=>st",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "formatted_text",
+    "kind": "\"message\"",
+    "T": "()=>st",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "confidence",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Confidence\",it,\"CONFIDENCE_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "user_actions",
+    "kind": "\"message\"",
+    "T": "()=>ct",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 6,
+    "name": "candidate_beams",
+    "kind": "\"message\"",
+    "T": "()=>ut",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 7,
+    "name": "audio_snr",
+    "kind": "\"scalar\"",
+    "T": "2",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 8,
+    "name": "audio_volume",
+    "kind": "\"scalar\"",
+    "T": "2",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 9,
+    "name": "mean_alignment_score",
+    "kind": "\"scalar\"",
+    "T": "2",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 10,
+    "name": "formatted_raw_len",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": "!0",
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.User": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "first_name",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "last_name",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "email",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.StaticVocabulary": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "dictionary_personal",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "dictionary_team",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "dictionary_personal_starred",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "dictionary_team_starred",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Replacements": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "replacements_personal",
+    "kind": "\"map\"",
+    "T": null,
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": "9"
+   },
+   {
+    "no": 2,
+    "name": "replacements_team",
+    "kind": "\"map\"",
+    "T": null,
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": "9"
+   },
+   {
+    "no": 3,
+    "name": "snippets_personal",
+    "kind": "\"map\"",
+    "T": null,
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": "9"
+   },
+   {
+    "no": 4,
+    "name": "snippets_team",
+    "kind": "\"map\"",
+    "T": null,
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": "9"
+   }
+  ]
+ },
+ "flow_api.v1.Preferences": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "user",
+    "kind": "\"message\"",
+    "T": "()=>pt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "language",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Language\",rt.T,\"LANGUAGE_\"]",
+    "repeat": "1",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "vocabulary",
+    "kind": "\"message\"",
+    "T": "()=>ht",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "replacements",
+    "kind": "\"message\"",
+    "T": "()=>mt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "style_config",
+    "kind": "\"message\"",
+    "T": "()=>Ze",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Init": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "metadata",
+    "kind": "\"message\"",
+    "T": "()=>Qe",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "preferences",
+    "kind": "\"message\"",
+    "T": "()=>ft",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "state",
+    "kind": "\"message\"",
+    "T": "()=>dt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.SkipAhead": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "position",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Request": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "init",
+    "kind": "\"message\"",
+    "T": "()=>bt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "context",
+    "kind": "\"message\"",
+    "T": "()=>Fe",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "payload",
+    "kind": "\"message\"",
+    "T": "()=>tt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "commit",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Commit\",gt,\"COMMIT_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "proxy_received_timestamp",
+    "kind": "\"message\"",
+    "T": "()=>Xe",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.ResponseTime": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "transcribe",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "transcribe_overhead",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "format",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "format_overhead",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "post_process",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 6,
+    "name": "total",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 7,
+    "name": "external_asr_time",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 8,
+    "name": "external_llm_time",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 9,
+    "name": "generate_queue_duration",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 10,
+    "name": "generate_work_duration",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Transcription": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "html",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "plaintext",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "num_tokens",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "languages",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.Language\",rt.T,\"LANGUAGE_\"]",
+    "repeat": "1",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "confidence",
+    "kind": "\"scalar\"",
+    "T": "2",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 6,
+    "name": "language_detection_low_confidence",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.TranscriptionStats": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "word_deletions",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "context_word_count",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "word_substitutions",
+    "kind": "\"scalar\"",
+    "T": "13",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Result": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "output",
+    "kind": "\"message\"",
+    "T": "()=>wt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "audio_duration",
+    "kind": "\"message\"",
+    "T": "()=>nt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "response_time",
+    "kind": "\"message\"",
+    "T": "()=>Mt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "signature_status",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.SignatureStatus\",vt,\"SIGNATURE_STATUS_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 5,
+    "name": "status",
+    "kind": "\"enum\"",
+    "T": "()=>[\"flow_api.v1.ResultStatus\",yt,\"RESULT_STATUS_\"]",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 6,
+    "name": "stats",
+    "kind": "\"message\"",
+    "T": "()=>_t",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 7,
+    "name": "transcript_origin",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 8,
+    "name": "server_address",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 9,
+    "name": "format_skip_reason",
+    "kind": "\"scalar\"",
+    "T": "9",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Heartbeat": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "audio_received_seconds",
+    "kind": "\"scalar\"",
+    "T": "2",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "commit_ack",
+    "kind": "\"scalar\"",
+    "T": "8",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "flow_api.v1.Response": {
+  "kind": "message",
+  "fields": [
+   {
+    "no": 1,
+    "name": "result",
+    "kind": "\"message\"",
+    "T": "()=>St",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 2,
+    "name": "state",
+    "kind": "\"message\"",
+    "T": "()=>dt",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 3,
+    "name": "all_states",
+    "kind": "\"message\"",
+    "T": "()=>dt",
+    "repeat": "2",
+    "opt": null,
+    "oneof": null,
+    "key": null
+   },
+   {
+    "no": 4,
+    "name": "heartbeat",
+    "kind": "\"message\"",
+    "T": "()=>Et",
+    "repeat": null,
+    "opt": null,
+    "oneof": null,
+    "key": null
+   }
+  ]
+ },
+ "@enum:Be": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "OTHER"
+   ],
+   [
+    2,
+    "BROWSER"
+   ],
+   [
+    3,
+    "PERSONAL_MESSAGING"
+   ],
+   [
+    4,
+    "WORK_MESSAGING"
+   ],
+   [
+    5,
+    "EMAIL"
+   ],
+   [
+    6,
+    "CHATBOT"
+   ],
+   [
+    7,
+    "DEVELOPER"
+   ]
+  ]
+ },
+ "@enum:De": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "USER"
+   ],
+   [
+    2,
+    "HUMAN"
+   ],
+   [
+    3,
+    "ASSISTANT"
+   ]
+  ]
+ },
+ "@enum:Ue": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "WAV"
+   ],
+   [
+    2,
+    "OPUS"
+   ]
+  ]
+ },
+ "@enum:je": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "PRODUCTION"
+   ],
+   [
+    2,
+    "STAGING"
+   ],
+   [
+    3,
+    "DEVELOPMENT"
+   ],
+   [
+    4,
+    "TEST"
+   ]
+  ]
+ },
+ "@enum:He": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "FORMAL"
+   ],
+   [
+    2,
+    "CASUAL"
+   ],
+   [
+    3,
+    "VERY_CASUAL"
+   ],
+   [
+    4,
+    "EXCITED"
+   ],
+   [
+    5,
+    "GENZ"
+   ]
+  ]
+ },
+ "@enum:Ve": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "VERBATIM"
+   ],
+   [
+    2,
+    "LIGHT"
+   ],
+   [
+    3,
+    "MEDIUM"
+   ],
+   [
+    4,
+    "HEAVY"
+   ]
+  ]
+ },
+ "@enum:Ge": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "SPOKEN"
+   ],
+   [
+    2,
+    "WRITTEN"
+   ]
+  ]
+ },
+ "@enum:it": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "NONE"
+   ],
+   [
+    2,
+    "LOW"
+   ],
+   [
+    3,
+    "MEDIUM"
+   ],
+   [
+    4,
+    "HIGH"
+   ]
+  ]
+ },
+ "@enum:ot": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "MIXTURE"
+   ],
+   [
+    2,
+    "WHISPER"
+   ],
+   [
+    3,
+    "SCRIBE"
+   ],
+   [
+    4,
+    "VOXTRAL"
+   ],
+   [
+    5,
+    "QWEN"
+   ]
+  ]
+ },
+ "@enum:gt": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "TRUE"
+   ],
+   [
+    2,
+    "FALSE"
+   ]
+  ]
+ },
+ "@enum:yt": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "FORMATTED"
+   ],
+   [
+    2,
+    "ERROR"
+   ],
+   [
+    3,
+    "RAW_TRANSCRIPT"
+   ]
+  ]
+ },
+ "@enum:vt": {
+  "kind": "enum",
+  "members": [
+   [
+    0,
+    "UNSPECIFIED"
+   ],
+   [
+    1,
+    "ELIGIBLE"
+   ],
+   [
+    2,
+    "ADDED"
+   ]
+  ]
+ },
+ "TranscriptionService": {
+  "kind": "service",
+  "methods": [
+   {
+    "name": "Transcribe",
+    "clientStreaming": false,
+    "serverStreaming": false,
+    "I": "At",
+    "O": "Ot"
+   },
+   {
+    "name": "TranscribeStream",
+    "clientStreaming": true,
+    "serverStreaming": true,
+    "I": "At",
+    "O": "Ot"
+   }
+  ]
+ }
+}
