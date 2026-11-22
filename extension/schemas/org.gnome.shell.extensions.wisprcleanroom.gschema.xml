@@ -3,8 +3,13 @@
   wispr-cleanroom GNOME Shell extension settings.
   Schema id is referenced from metadata.json ("settings-schema").
   The toggle-dictation key is an accelerator consumed by Main.wm.addKeybinding.
+  show-pill / pill-position control the recording pill (M5).
 -->
 <schemalist>
+  <enum id="org.gnome.shell.extensions.wisprcleanroom.pill-position">
+    <value value="0" nick="bottom-center"/>
+    <value value="1" nick="top-center"/>
+  </enum>
   <schema id="org.gnome.shell.extensions.wisprcleanroom"
           path="/org/gnome/shell/extensions/wisprcleanroom/">
     <key type="as" name="toggle-dictation">
@@ -14,6 +19,23 @@
         Global shortcut that toggles wispr-cleanroom dictation: press once to
         start recording, press again to stop — the transcript is pasted at the
         cursor via clipboard + Ctrl+V. Change it in the extension preferences.
+      </description>
+    </key>
+    <key type="b" name="show-pill">
+      <default>true</default>
+      <summary>Show the recording pill</summary>
+      <description>
+        While recording, show a small always-on-top pill with a live waveform
+        of what the microphone hears (red pulsing dot), and an amber state
+        while transcribing. The pill is non-reactive: pointer events pass
+        through it, so it never steals focus or clicks.
+      </description>
+    </key>
+    <key name="pill-position" enum="org.gnome.shell.extensions.wisprcleanroom.pill-position">
+      <default>'bottom-center'</default>
+      <summary>Recording pill position</summary>
+      <description>
+        Edge of the primary monitor the recording pill anchors to.
       </description>
     </key>
   </schema>

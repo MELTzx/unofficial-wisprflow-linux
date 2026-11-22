@@ -11,6 +11,9 @@
  *
  * Events (EventEmitter):
  *   "chunk"  (Buffer)  - one 500ms audio chunk
+ *   "level"  (number)  - peak level 0..1 per LEVEL_MS (50ms) of incoming PCM
+ *                        (live tap for the recording pill waveform; wired in
+ *                        both ArecordSource and FileSource)
  *   "end"    ()         - source exhausted (file source only)
  *   "error"  (Error)    - fatal; see .actionable for install hints
  */
@@ -21,6 +24,56 @@ const { BYTES_PER_MS } = require("./client");
 
 const FLUSH_MS = 500;
 const FLUSH_BYTES = BYTES_PER_MS * FLUSH_MS; // 16000
+
+const LEVEL_MS = 50; // waveform tap cadence while recording
+const LEVEL_BYTES = BYTES_PER_MS * LEVEL_MS; // 1600
+
+/**
+ * Peak level of a raw s16le PCM buffer: max |sample| / 32768, 0..1.
+ * stride: sample every Nth sample (default 1). A stride > 1 is a cheap
+ * subsample for large buffers (e.g. 500ms chunks: stride 4 -> 2000 reads).
+ * An odd trailing byte is ignored (frames are 2 bytes).
+ */
+function pcmPeak(buf, stride = 1) {
+  if (!buf || buf.length < 2) return 0;
+  const step = Math.max(1, stride | 0) * 2;
+  let max = 0;
+  for (let i = 0; i + 1 < buf.length; i += step) {
+    let s = buf.readInt16LE(i);
+    if (s < 0) s = -s;
+    if (s > max) max = s;
+  }
+  return max / 32768;
+}
+
+/**
+ * Level tap: feed arbitrary-size s16le PCM buffers, get one "level" (0..1)
+ * event per LEVEL_MS of audio. Independent of the 500ms Chunker — the pill
+ * needs ~20 Hz updates, not 2 Hz. close() stops emission (stop() of the
+ * owning source calls it).
+ */
+class LevelTap extends EventEmitter {
+  constructor(levelMs = LEVEL_MS) {
+    super();
+    this.levelBytes = BYTES_PER_MS * levelMs;
+    this._pending = Buffer.alloc(0);
+    this._closed = false;
+  }
+  push(buf) {
+    if (this._closed || !buf || buf.length === 0) return;
+    this._pending = Buffer.concat([this._pending, buf]);
+    while (this._pending.length >= this.levelBytes) {
+      const frame = this._pending.subarray(0, this.levelBytes);
+      this._pending = this._pending.subarray(this.levelBytes);
+      this.emit("level", pcmPeak(frame));
+    }
+  }
+  close() {
+    if (this._closed) return;
+    this._closed = true;
+    this._pending = Buffer.alloc(0);
+  }
+}
 
 /** Chunker: feed arbitrary-size buffers, get 500ms-aligned chunks out. */
 class Chunker extends EventEmitter {
@@ -86,16 +139,18 @@ function assertSourceUsable(source = "auto") {
  * opts.chunker: injectable for tests.
  */
 class ArecordSource extends EventEmitter {
-  constructor({ device, bin = "arecord", chunker } = {}) {
+  constructor({ device, bin = "arecord", chunker, levelMs } = {}) {
     super();
     this.kind = "arecord";
     this.chunker = chunker || new Chunker();
+    this.levelTap = new LevelTap(levelMs);
     this.proc = null;
     this.device = device;
     this.bin = bin;
     this.closed = false;
     this.chunker.on("chunk", (c) => this.emit("chunk", c));
     this.chunker.on("end", () => this.emit("end"));
+    this.levelTap.on("level", (v) => this.emit("level", v));
   }
   start() {
     if (!arecordAvailable(this.bin)) {
@@ -105,7 +160,7 @@ class ArecordSource extends EventEmitter {
     const args = ["-f", "S16_LE", "-c", "1", "-r", "16000", "-t", "raw", "-q"];
     if (this.device) args.push("-D", this.device);
     this.proc = spawn(this.bin, args, { stdio: ["ignore", "pipe", "pipe"] });
-    this.proc.stdout.on("data", (b) => this.chunker.push(b));
+    this.proc.stdout.on("data", (b) => { this.chunker.push(b); this.levelTap.push(b); });
     this.proc.stderr.on("data", () => {}); // -q; arecord still chatter on exit
     this.proc.on("error", (e) => { if (!this.closed) this.emit("error", e); });
     this.proc.on("exit", (code, sig) => {
@@ -117,6 +172,7 @@ class ArecordSource extends EventEmitter {
   }
   /** stop capture; resolves after process exit; flushes partial chunk */
   stop() {
+    this.levelTap.close();
     return new Promise((res) => {
       if (this.closed) return res();
       this.closed = true;
@@ -136,15 +192,18 @@ class ArecordSource extends EventEmitter {
  * chunks paced (or unpaced) — used by tests and by `daemon --source file:`.
  */
 class FileSource extends EventEmitter {
-  constructor(file, { realtime = false } = {}) {
+  constructor(file, { realtime = false, levelMs } = {}) {
     super();
     this.kind = "file";
     this.file = file;
     this.realtime = realtime;
     this.chunker = new Chunker();
+    this.levelTap = new LevelTap(levelMs);
     this.chunker.on("chunk", (c) => this.emit("chunk", c));
     this.chunker.on("end", () => this.emit("end"));
+    this.levelTap.on("level", (v) => this.emit("level", v));
     this.chunker.arePaced = realtime;
+    this._realtimeTimer = null;
   }
   start() {
     let buf;
@@ -170,23 +229,53 @@ class FileSource extends EventEmitter {
       err.code = "EMPTY_AUDIO";
       this.emit("error", err); throw err;
     }
-    setImmediate(() => {
-      this.chunker.push(pcm);
-      this.chunker.close();
-    });
+    if (this.realtime) {
+      // realtime pacing: feed the pipeline at capture rate (level taps fire
+      // at the same ~20 Hz cadence as a live mic; chunks at 2 Hz) — used by
+      // tests and offline smoke runs to exercise the waveform path.
+      const bytesPerMs = this.levelTap.levelBytes / LEVEL_MS; // BYTES_PER_MS
+      let sent = 0;
+      const step = () => {
+        const target = Math.min(pcm.length, Math.round((Date.now() - t0) * bytesPerMs));
+        if (target > sent) {
+          const b = pcm.subarray(sent, target);
+          this.chunker.push(b);
+          this.levelTap.push(b);
+          sent = target;
+        }
+        if (sent >= pcm.length) { this.chunker.close(); return; }
+        this._realtimeTimer = setTimeout(step, LEVEL_MS / 2);
+        this._realtimeTimer.unref?.();
+      };
+      const t0 = Date.now();
+      step();
+    } else {
+      setImmediate(() => {
+        this.chunker.push(pcm);
+        this.levelTap.push(pcm);
+        this.chunker.close();
+      });
+    }
     return this;
   }
-  stop() { this.chunker.close(); return Promise.resolve(); }
+  stop() {
+    this.levelTap.close();
+    if (this._realtimeTimer) { clearTimeout(this._realtimeTimer); this._realtimeTimer = null; }
+    this.chunker.close();
+    return Promise.resolve();
+  }
 }
 
 /**
- * Parse the config audio.source string -> { kind, device, path }.
- *   "auto" | "arecord" | "arecord:hw:1,0" | "file:/path/to.pcm"
+ * Parse the config audio.source string -> { kind, device, path, realtime }.
+ *   "auto" | "arecord" | "arecord:hw:1,0" | "file:/path.pcm"
+ *   | "realtime:file:/path.pcm"  (paced at capture rate — pill/waveform tests)
  */
 function parseAudioSource(s = "auto") {
   if (s === "auto") return { kind: "arecord", device: undefined };
   if (s === "arecord") return { kind: "arecord", device: undefined };
   if (s.startsWith("arecord:")) return { kind: "arecord", device: s.slice(8) };
+  if (s.startsWith("realtime:file:")) return { kind: "file", path: s.slice(14), realtime: true };
   if (s.startsWith("file:")) return { kind: "file", path: s.slice(5) };
   return { kind: "unknown", raw: s };
 }
@@ -198,16 +287,16 @@ function openAudioSource(s = "auto", opts = {}) {
     assertSourceUsable("arecord");
     return new ArecordSource({ device: p.device, ...opts });
   }
-  if (p.kind === "file") return new FileSource(p.path, opts);
+  if (p.kind === "file") return new FileSource(p.path, { realtime: !!p.realtime, ...opts });
   const e = new Error(
-    `unknown audio source ${JSON.stringify(s)} — use "auto", "arecord[:device]" or "file:<path>"`);
+    `unknown audio source ${JSON.stringify(s)} — use "auto", "arecord[:device]", "file:<path>" or "realtime:file:<path>"`);
   e.code = "BAD_AUDIO_SOURCE";
   throw e;
 }
 
 module.exports = {
-  Chunker, ArecordSource, FileSource,
+  Chunker, LevelTap, ArecordSource, FileSource,
   arecordAvailable, missingArecordError, assertSourceUsable,
   parseAudioSource, openAudioSource,
-  FLUSH_MS, FLUSH_BYTES,
+  FLUSH_MS, FLUSH_BYTES, LEVEL_MS, LEVEL_BYTES, pcmPeak,
 };

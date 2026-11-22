@@ -42,6 +42,26 @@ distribution.**
       detection added
 - [ ] First-run verification on the real GNOME-Wayland box (checklist in README)
 
+### M5 — recording pill with live waveform (built + tested server-side; on-box verify pending)
+- [x] Audio level tap: peak (int16 max |sample| / 32768) per 50 ms of incoming
+      PCM, emitted as `source.on('level', v)` (ArecordSource live +
+      FileSource; `realtime:file:` source paces a file at capture rate)
+- [x] D-Bus: `StateChanged(s)` on every mode transition (recording /
+      transcribing / idle) + `Level(d)` at ~20 Hz max while recording
+      (throttled service-side; payload is one double)
+- [x] GNOME Shell extension pill: ~180×44 dark translucent St.Bin at the
+      bottom-center of the primary monitor (48 px margin), added via
+      `addChrome(..., {affectsInputRegion: false})` + `reactive: false` —
+      pointer events pass through, never steals focus. Red pulsing dot while
+      recording, amber while transcribing, fade-out on idle.
+- [x] Waveform: St.DrawingArea 120×28, 24 vertical bars from the rolling
+      Level history, soft blue→violet by height, repaint throttled to ~30 fps
+- [x] gschema escape hatches: `show-pill` (b, default true), `pill-position`
+      (enum bottom-center/top-center); prefs UI toggle + combo
+- [x] 117 tests green (audio tap, D-Bus signals on mock + private bus, real
+      daemon child emitting StateChanged/Level, schema compile + defaults)
+- [ ] On-box visual verification (checklist in the Recording pill section)
+
 ## M2 install & run — Ubuntu + GNOME (X11)
 
 **Prereqs** (one-time):
@@ -173,7 +193,7 @@ node src/cli.js daemon --source file:test/fixtures/utterance.pcm
 
 **Tests:**
 ```bash
-npm run test:unit         # 57 tests, no display/network needed
+npm run test:unit         # 75 tests, no display/network needed
 npm run test:integration  # spins its own Xvfb; needs xvfb installed
 npm test                  # everything incl. wire selftest
 ```
@@ -234,7 +254,8 @@ GNOME Shell extension; the daemon serves a session D-Bus interface:
   the previous clipboard text ~150 ms later.
 - **D-Bus** (owned by the daemon): name `dev.bravix.WisprCleanroom`,
   path `/dev/bravix/WisprCleanroom`, method `ToggleDictation() → (s status, s text)`,
-  read-only property `Status`, signal `Fail(s)`; auth failures come back as
+  read-only property `Status`, signals `Fail(s)`, `StateChanged(s)` and
+  `Level(d)` (see *Recording pill* below); auth failures come back as
   `dev.bravix.WisprCleanroom.Relogin` so the extension can nag about re-login.
 - **Injection ownership**: in Wayland mode the daemon's `injectApi` is a noop
   (the extension owns injection) — prevents double-pasting. `ydotool`/`wtype`
@@ -245,7 +266,7 @@ GNOME Shell extension; the daemon serves a session D-Bus interface:
 1. Confirm session type: `echo $XDG_SESSION_TYPE` → must print `wayland`.
 2. Build/verify the daemon side (from the repo root):
    ```bash
-   npm install && npm test        # 89 tests incl. private-bus D-Bus integration
+   npm install && npm test        # 117 tests incl. private-bus D-Bus integration
    node src/cli.js login          # if no token yet
    ```
 3. Install the extension:
@@ -295,6 +316,91 @@ GNOME Shell extension; the daemon serves a session D-Bus interface:
 - PipeWire screen-audio or flatpak portal quirks don't apply; arecord on
   pipewire-alsa works (alsa plugin present by default on Ubuntu 22.04+).
 
+## M5 — Recording pill
+
+While recording, the GNOME Shell extension shows a small always-on-top pill
+with a **live waveform** of what the microphone hears — the "it's listening"
+affordance the Windows/macOS clients have. Works on GNOME Wayland **and**
+GNOME on X11 (it's a Shell chrome actor, not a window).
+
+**What it shows**
+
+- **Recording** — pill slides/fades in at the bottom-center of the primary
+  monitor (48 px margin): a red pulsing dot + a 24-bar waveform (120×28)
+  driven by the daemon's audio level tap (peak per 50 ms → `Level` D-Bus
+  signal at ~20 Hz; repaint throttled to ~30 fps). Bars use a soft
+  blue→violet gradient by height.
+- **Transcribing** — dot turns amber with a slow pulse; the bars freeze
+  (last levels stay up).
+- **Idle** — pill fades out and removes itself (after the transcript pastes).
+
+The pill is **non-reactive**: added via `Main.layoutManager.addChrome` with
+`affectsInputRegion: false` and `reactive: false`, so pointer events pass
+through to whatever is underneath — it never steals focus or clicks. It also
+shows above fullscreen windows (`trackFullscreen: true`).
+
+**D-Bus surface** (session bus, same name as the daemon):
+
+```
+dev.bravix.WisprCleanroom.StateChanged (s: 'recording'|'transcribing'|'idle')
+dev.bravix.WisprCleanroom.Level       (d: 0..1, ~20 Hz while recording)
+```
+
+`StateChanged` fires on every daemon mode transition (including idle after
+inject); `Level` carries one double and is throttled to ~20 Hz service-side —
+with no subscriber the bus daemon just drops it, so it's cheap.
+
+**Settings (escape hatches)**
+
+```bash
+# hide the pill entirely
+gsettings set org.gnome.shell.extensions.wisprcleanroom show-pill false
+
+# move it to the top-center (useful with a bottom dock/panel)
+gsettings set org.gnome.shell.extensions.wisprcleanroom pill-position 'top-center'
+
+# inspect current values
+gsettings get org.gnome.shell.extensions.wisprcleanroom show-pill
+gsettings get org.gnome.shell.extensions.wisprcleanroom pill-position
+```
+
+Both keys are also in the extension's prefs dialog. Defaults: `show-pill`
+true, `pill-position` 'bottom-center'.
+
+**Offline smoke test** (no mic needed — paced file source):
+
+```bash
+node src/cli.js daemon --source realtime:file:test/fixtures/utterance.pcm
+# toggle via the hotkey; the pill shows a waveform from the file contents
+```
+
+**Verify-on-box** (needs a real GNOME session; server-side tests cover the
+D-Bus plumbing and schema only):
+
+1. Waveform moves: start dictation, speak — bars rise/fall with your voice;
+   silence collapses them near the bottom.
+2. Pointer pass-through: hover/click where the pill sits — the click must
+   hit the window underneath (e.g. a terminal), pill must not take focus.
+   Also drag a selection rectangle through it.
+3. Position keys: flip `pill-position` to `top-center` while recording —
+   the pill must move live (no re-enable needed). Flip `show-pill` false
+   mid-recording — it disappears; true — it comes back.
+4. State transitions: press → red pulse + moving bars; press again → amber
+   pulse, bars frozen; transcript pastes → pill fades out.
+5. Fullscreen: with a fullscreen app focused, the pill still shows
+   (`trackFullscreen`) and still passes clicks through.
+6. Log check if misbehaving:
+   `journalctl --user -f /usr/bin/gnome-shell | grep wispr-cleanroom`.
+
+**API note (drawing)**: the waveform uses `St.DrawingArea` + its `repaint`
+signal with a `Cairo.Context` from `area.get_context()` — the canonical
+GNOME 45+ pattern (St.DrawingArea subclasses Clutter.Actor with a Cairo
+content; unchanged in 46–49). Cairo enum values are passed numerically
+(`CLEAR`=0, `OVER`=2) to stay GJS-version-proof; the context is disposed
+with `cr.$dispose()`. If a future GNOME (50+) drops St.DrawingArea, the
+fallback is a `Clutter.Canvas` on a plain `Clutter.Actor` (vfunc `draw`) —
+not needed for the claimed 45–49 range.
+
 ## Layout
 
 - `proto/flow_api.proto` — hand-transcribed wire schema (the crown jewel)
@@ -303,13 +409,13 @@ GNOME Shell extension; the daemon serves a session D-Bus interface:
 - `src/hotkey.js` — hotkey grammar: parse/canonicalize/match (pure)
 - `src/config.js` — daemon config load/validate/defaults
 - `src/x11helper.js` — X11 child proc: XGrabKey hotkey + XTEST typing (JSON-lines stdio)
-- `src/audio.js` — arecord/file audio sources, 500 ms chunker
+- `src/audio.js` — arecord/file audio sources, 500 ms chunker + 50 ms level tap (M5 pill)
 - `src/inject.js` — backend selector (x11 / ydotool / wtype) + typed injection + `isWaylandSession()`
 - `src/status.js` — console + notify-send status
 - `src/daemon.js` — push-to-talk state machine; `createDaemon()` DI for tests; Wayland/D-Bus wiring
-- `src/dbus.js` — session D-Bus service (`dev.bravix.WisprCleanroom`)
+- `src/dbus.js` — session D-Bus service (`dev.bravix.WisprCleanroom`; StateChanged/Level signals)
 - `src/cli.js` — CLI entry
-- `extension/` — GNOME Shell extension (hotkey + clipboard/Ctrl+V injection) + `install.sh`
+- `extension/` — GNOME Shell extension (hotkey + clipboard/Ctrl+V injection + recording pill) + `install.sh`
 - `scripts/install-desktop.sh` — idempotent desktop integration (autostart + icon + .desktop launcher)
 - `scripts/wispr-app.sh` — app launcher Exec target (start/already-running + nohup fallback + Wayland extension hint)
 - `assets/icon.svg` — mic glyph installed as the `wispr-cleanroom` hicolor icon

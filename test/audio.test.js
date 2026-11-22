@@ -6,8 +6,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {
-  Chunker, FileSource, parseAudioSource, openAudioSource,
+  Chunker, LevelTap, FileSource, parseAudioSource, openAudioSource,
   arecordAvailable, missingArecordError, FLUSH_BYTES, FLUSH_MS,
+  LEVEL_MS, LEVEL_BYTES, pcmPeak,
 } = require("../src/audio");
 
 const B = 16000; // FLUSH_BYTES
@@ -82,6 +83,7 @@ test("parseAudioSource grammar", () => {
   assert.deepStrictEqual(parseAudioSource("arecord"), { kind: "arecord", device: undefined });
   assert.deepStrictEqual(parseAudioSource("arecord:hw:1,0"), { kind: "arecord", device: "hw:1,0" });
   assert.deepStrictEqual(parseAudioSource("file:/tmp/a.pcm"), { kind: "file", path: "/tmp/a.pcm" });
+  assert.deepStrictEqual(parseAudioSource("realtime:file:/tmp/a.pcm"), { kind: "file", path: "/tmp/a.pcm", realtime: true });
   assert.strictEqual(parseAudioSource("pulse").kind, "unknown");
 });
 
@@ -158,4 +160,108 @@ test("arecordAvailable + error hint", () => {
 test("openAudioSource: missing arecord surfaces actionable error", async () => {
   if (arecordAvailable()) return; // dev box has arecord; skip negative path
   assert.throws(() => openAudioSource("auto"), /apt install alsa-utils/);
+});
+
+// ---------- level tap (M5 recording pill) ----------
+
+/** raw s16le buffer filled with a constant sample value */
+function pcmConst(samples, value) {
+  const b = Buffer.alloc(samples * 2);
+  for (let i = 0; i < samples; i++) b.writeInt16LE(value, i * 2);
+  return b;
+}
+
+test("LEVEL constants: 50ms granularity of s16le 16k mono", () => {
+  assert.strictEqual(LEVEL_MS, 50);
+  assert.strictEqual(LEVEL_BYTES, 1600); // 50ms * 32 B/ms
+});
+
+test("pcmPeak: known PCM -> expected peaks", () => {
+  assert.strictEqual(pcmPeak(Buffer.alloc(0)), 0);
+  assert.strictEqual(pcmPeak(Buffer.from([0x00])), 0); // odd byte ignored
+  assert.strictEqual(pcmPeak(pcmConst(800, 0)), 0); // silence
+  assert.strictEqual(pcmPeak(pcmConst(800, 32767)), 32767 / 32768);
+  assert.strictEqual(pcmPeak(pcmConst(800, -32768)), 1); // full scale negative
+  assert.strictEqual(pcmPeak(pcmConst(800, 16384)), 0.5); // half scale
+  // mixed: one loud sample among silence -> the max abs wins
+  const mixed = pcmConst(800, 0);
+  mixed.writeInt16LE(-24576, 400 * 2);
+  assert.strictEqual(pcmPeak(mixed), 0.75);
+  // stride subsampling still finds the loud sample here (i=400 stride 4)
+  assert.strictEqual(pcmPeak(mixed, 4), 0.75);
+});
+
+test("LevelTap: one level per 50ms frame, right-aligned across pushes", () => {
+  const t = new LevelTap();
+  const got = [];
+  t.on("level", (v) => got.push(v));
+  t.push(pcmConst(400, 8192)); // 25ms — buffered, nothing yet
+  assert.strictEqual(got.length, 0);
+  t.push(pcmConst(400, 16384)); // crosses 50ms -> one event; frame = 400@8192 + 400@16384 -> peak 16384
+  assert.strictEqual(got.length, 1);
+  assert.strictEqual(got[0], 0.5);
+});
+
+test("LevelTap: big buffer -> one event per 50ms with per-frame peaks", () => {
+  const t = new LevelTap();
+  const got = [];
+  t.on("level", (v) => got.push(v));
+  // 3 frames: quiet, medium, loud; plus a partial 4th that stays pending
+  const buf = Buffer.concat([
+    pcmConst(800, 4096),   // 50ms @ 0.125
+    pcmConst(800, 12288),  // 50ms @ 0.375
+    pcmConst(800, 28672),  // 50ms @ 0.875
+    pcmConst(400, 32767),  // 25ms partial — not emitted
+  ]);
+  t.push(buf);
+  assert.deepStrictEqual(got, [0.125, 0.375, 0.875]);
+});
+
+test("LevelTap: close stops emission, double-close safe", () => {
+  const t = new LevelTap();
+  const got = [];
+  t.on("level", (v) => got.push(v));
+  t.push(pcmConst(800, 32767));
+  assert.strictEqual(got.length, 1);
+  t.close();
+  t.close(); // idempotent
+  t.push(pcmConst(800, 32767)); // ignored after close
+  assert.strictEqual(got.length, 1);
+});
+
+test("FileSource: level events in realtime mode (paced ~20Hz)", { timeout: 10000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-lvl-"));
+  const f = path.join(dir, "rt.pcm");
+  // 1s: first half quiet, second half loud
+  fs.writeFileSync(f, Buffer.concat([pcmConst(8000, 2048), pcmConst(8000, 24576)]));
+  const src = new FileSource(f, { realtime: true });
+  const levels = [];
+  const end = new Promise((r) => src.on("end", r));
+  src.on("level", (v) => levels.push(v));
+  const t0 = Date.now();
+  src.start();
+  await end;
+  const dt = Date.now() - t0;
+  assert.ok(levels.length >= 15, `expected ~20 levels/s, got ${levels.length} in ${dt}ms`);
+  assert.ok(levels.length <= 30, `too many levels (${levels.length}) — pacing broken`);
+  assert.ok(levels[0] < 0.2, `first half should be quiet (got ${levels[0]})`);
+  assert.ok(levels[levels.length - 1] > 0.6, `second half should be loud (got ${levels[levels.length - 1]})`);
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+});
+
+test("FileSource: level events fire in fast (default) mode too, before stop()", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-lvl2-"));
+  const f = path.join(dir, "fast.pcm");
+  fs.writeFileSync(f, pcmConst(800, 32767)); // exactly one 50ms frame
+  const src = new FileSource(f);
+  const levels = [];
+  const end = new Promise((r) => src.on("end", r));
+  src.on("level", (v) => levels.push(v));
+  src.start();
+  await end;
+  // unpaced mode flushes the whole file at once — the tap fires per 50ms
+  // frame just like the live arecord path, then closes with the source
+  assert.strictEqual(levels.length, 1);
+  assert.ok(Math.abs(levels[0] - 1) < 1e-4, `peak ~1, got ${levels[0]}`);
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
 });

@@ -40,8 +40,13 @@ function isAuthError(err) {
  *                   successful inject (used by the D-Bus service for the
  *                   Wayland extension path; harmless on X11).
  *   onError:        optional (err) => void — non-auth utterance failures.
+ *   onStateChange:  optional (state) => void — "recording" | "transcribing" |
+ *                   "idle" on every mode transition (drives the recording
+ *                   pill's StateChanged D-Bus signal).
+ *   onLevel:        optional (level) => void — peak 0..1 at ~20 Hz while
+ *                   recording (drives the pill's Level D-Bus signal).
  */
-function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log = console.log, onExit, onTranscript, onError } = {}) {
+function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log = console.log, onExit, onTranscript, onError, onStateChange, onLevel } = {}) {
   const parsed = parseHotkey(cfg.hotkey);
   const label = hotkeyLabel(parsed);
   const state = {
@@ -53,6 +58,7 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
   };
 
   function clearCap() { if (state.capTimer) { clearTimeout(state.capTimer); state.capTimer = null; } }
+  function announce(mode) { if (onStateChange) { try { onStateChange(mode); } catch {} } }
 
   async function startRecording() {
     if (state.mode !== "idle") return;
@@ -69,8 +75,10 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     }
     state.source.on("chunk", (b) => state.chunks.push(b));
     state.source.on("error", (e) => { status.error(`audio: ${e.message}`); });
+    if (onLevel) state.source.on("level", (v) => { try { onLevel(v); } catch {} });
     try { state.source.start(); } catch (e) { status.error(e.message); state.mode = "idle"; state.lastError = e.message; return; }
     status.recording(label);
+    announce("recording");
     clearCap();
     state.capTimer = setTimeout(() => {
       if (state.mode === "recording") {
@@ -93,6 +101,7 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     if (state.mode !== "recording") return null;
     clearCap();
     state.mode = "transcribing";
+    announce("transcribing");
     const audio = state.chunks.slice();
     let source = state.source;
     state.source = null;
@@ -100,6 +109,7 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     if (audio.length === 0) {
       status.info("(no audio captured — nothing sent)");
       state.mode = "idle";
+      announce("idle");
       return null;
     }
     status.transcribing();
@@ -142,7 +152,7 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
       if (onError) { try { onError(e); } catch {} }
     } finally {
       if (sess) { try { sess.end(); } catch {} }
-      if (state.mode === "transcribing") state.mode = "idle";
+      if (state.mode === "transcribing") { state.mode = "idle"; announce("idle"); }
     }
     return injectedText;
   }
@@ -312,6 +322,8 @@ async function runDaemonWayland({ cfg, cfgPath, sel, log, sourceOverride, status
       shutdown: async () => {},
     },
     onError: (e) => { try { d._dbusIface?.Fail(String(e.message || e)); } catch {} },
+    onStateChange: (s) => { try { d._dbusIface?.emitState(s); } catch {} },
+    onLevel: (v) => { try { d._dbusIface?.emitLevel(v); } catch {} },
   });
 
   const svc = await startDbusService({

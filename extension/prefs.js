@@ -72,6 +72,31 @@ export default class WisprCleanroomPreferences extends ExtensionPreferences {
         row.add_suffix(button);
         row.activatable_widget = button;
 
+        // --- recording pill (M5) ---
+        const pillGroup = new Adw.PreferencesGroup({
+            title: 'Recording pill',
+            description: 'A small always-on-top pill with a live waveform while dictating.',
+        });
+        const pillRow = new Adw.SwitchRow({
+            title: 'Show the recording pill',
+            subtitle: 'Disable with: gsettings set org.gnome.shell.extensions.wisprcleanroom show-pill false',
+            active: settings.get_boolean('show-pill'),
+        });
+        pillRow.connect('notify::active', () => {
+            settings.set_boolean('show-pill', pillRow.active);
+        });
+        pillGroup.add(pillRow);
+        const posRow = new Adw.ComboRow({
+            title: 'Pill position',
+            model: new Gtk.StringList({ strings: ['bottom-center', 'top-center'] }),
+        });
+        posRow.set_selected(settings.get_string('pill-position') === 'top-center' ? 1 : 0);
+        posRow.connect('notify::selected', () => {
+            settings.set_string('pill-position', posRow.selected === 1 ? 'top-center' : 'bottom-center');
+        });
+        pillGroup.add(posRow);
+        page.add(pillGroup);
+
         window.add(page);
     }
 }

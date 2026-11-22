@@ -40,10 +40,12 @@ test("interface member registration (dbus-next configureMembers)", () => {
   const proto = WisprCleanroomInterface.prototype;
   assert.deepStrictEqual(Object.keys(proto.$methods), ["ToggleDictation"]);
   assert.deepStrictEqual(Object.keys(proto.$properties), ["Status"]);
-  assert.deepStrictEqual(Object.keys(proto.$signals), ["Fail"]);
+  assert.deepStrictEqual(Object.keys(proto.$signals), ["Fail", "StateChanged", "Level"]);
   assert.strictEqual(proto.$methods.ToggleDictation.outSignature, "ss");
   assert.strictEqual(proto.$properties.Status.access, "read");
   assert.strictEqual(proto.$signals.Fail.signature, "s");
+  assert.strictEqual(proto.$signals.StateChanged.signature, "s");
+  assert.strictEqual(proto.$signals.Level.signature, "d");
 });
 
 test("ToggleDictation maps idle->recording, recording->done+text", async () => {
@@ -91,6 +93,96 @@ test("done with no transcript -> ('done','') not an error", async () => {
   assert.deepStrictEqual(await iface.ToggleDictation(), ["done", ""]);
 });
 
+// ---------- signals: StateChanged / Level (M5 recording pill) ----------
+
+test("emitState/emitLevel drive $emitter (mock bus)", () => {
+  const iface = new WisprCleanroomInterface(fakeDaemon());
+  const states = [];
+  const levels = [];
+  iface.$emitter.on("signal", (options, result) => {
+    if (options.name === "StateChanged") states.push(result);
+    else if (options.name === "Level") levels.push(result);
+  });
+  iface.emitState("recording");
+  iface.emitState("transcribing");
+  iface.emitState("idle");
+  assert.deepStrictEqual(states, ["recording", "transcribing", "idle"]);
+  iface.emitLevel(0.5);
+  assert.deepStrictEqual(levels, [0.5]); // rate limiting covered below
+});
+
+test("emitLevel throttles to ~20Hz with peak-hold (bursts fold to their max)", async () => {
+  const iface = new WisprCleanroomInterface(fakeDaemon());
+  const levels = [];
+  iface.$emitter.on("signal", (options, result) => { if (options.name === "Level") levels.push(result); });
+  // burst within one throttle window: loudest frame must survive
+  iface.emitLevel(0.3);
+  iface.emitLevel(0.9);
+  iface.emitLevel(0.5);
+  assert.deepStrictEqual(levels, [0.3], "first call flushes immediately");
+  await new Promise((r) => setTimeout(r, 55)); // past the 50ms window
+  iface.emitLevel(0.2);
+  assert.deepStrictEqual(levels, [0.3, 0.9], "burst folded to its max (0.9)");
+  // the fresh call after the window flushes immediately at its own value
+  await new Promise((r) => setTimeout(r, 55));
+  iface.emitLevel(0.2);
+  assert.deepStrictEqual(levels, [0.3, 0.9, 0.2]);
+});
+
+test("daemon hooks emit the full StateChanged sequence on a toggle cycle", async () => {
+  // in-process integration: real createDaemon + real audio file source
+  // (unpaced) + interface, driven through toggle() — proves the daemon ->
+  // emitState wiring without a bus. Isolated config dir (fake far-future
+  // JWT) so commit()'s token check passes WITHOUT touching the real
+  // ~/.config token or the network.
+  const os = require("node:os");
+  const { createDaemon } = require("../src/daemon");
+  const { makeStatus } = require("../src/status");
+  const iface = new WisprCleanroomInterface({ state: { mode: "idle" }, toggle: async () => ({}) });
+  const states = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-pill-states-"));
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  fs.writeFileSync(path.join(dir, "auth.json"),
+    JSON.stringify({ access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "t", exp: 4102444800 })}.sig`, user_id: "t" }));
+  const pcm = path.join(dir, "u.pcm");
+  fs.writeFileSync(pcm, Buffer.alloc(32000)); // 1s silence
+  const prevCfgEnv = process.env.WISPR_CLEANROOM_CONFIG;
+  process.env.WISPR_CLEANROOM_CONFIG = dir;
+  const sink = { lines: [], write(s) { this.lines.push(s); } };
+  const d = createDaemon({
+    cfg: { hotkey: "ctrl+alt+space", audio: { source: `file:${pcm}` }, notify: false,
+      inject_newline: false, max_rec_seconds: 30 },
+    sessionFactory: async () => ({
+      waitOpened: async () => {}, sendInit: async () => {}, sendAudio: async () => {},
+      sendCommit: async () => {}, end: () => {},
+      finalResult: { output: { plaintext: "pill works" }, status: 1 },
+      _statusOnce: null,
+    }),
+    audioOpener: (s) => require("../src/audio").openAudioSource(s),
+    injectApi: { inject: async (t) => ({ backend: "fake", chars: t.length }), shutdown: async () => {} },
+    status: makeStatus({ notify: false }, { sink, notifier: async () => false }),
+    log: () => {},
+    onStateChange: (s) => iface.emitState(s),
+    onLevel: (v) => iface.emitLevel(v),
+  });
+  iface.$emitter.on("signal", (options, result) => {
+    if (options.name === "StateChanged") states.push(result);
+  });
+  try {
+    const r1 = await d.toggle();
+    assert.strictEqual(r1.status, "recording");
+    await new Promise((r) => setTimeout(r, 100)); // unpaced file source flushes
+    const r2 = await d.toggle();
+    assert.strictEqual(r2.status, "done");
+    assert.strictEqual(d.state.mode, "idle");
+    assert.deepStrictEqual(states, ["recording", "transcribing", "idle"]);
+  } finally {
+    if (prevCfgEnv === undefined) delete process.env.WISPR_CLEANROOM_CONFIG;
+    else process.env.WISPR_CLEANROOM_CONFIG = prevCfgEnv;
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+});
+
 // ---------- layer 2: real private bus (skips without dbus-daemon) ----------
 
 function haveDbusDaemon() {
@@ -134,6 +226,14 @@ test("integration: startDbusService on a private bus, driven by a second client 
   t.after(() => { try { bus.disconnect(); } catch {} });
   const obj = await bus.getProxyObject(BUS_NAME, OBJECT_PATH);
   const iface = obj.getInterface(IFACE_NAME);
+
+  // M5: subscribe to the pill signals up front (must be before the calls —
+  // dbus-daemon routes signals only to match rules added beforehand)
+  const stateEvents = [];
+  const levelEvents = [];
+  iface.on("StateChanged", (s) => stateEvents.push(s));
+  iface.on("Level", (v) => levelEvents.push(v));
+
   const r1 = await iface.ToggleDictation();
   assert.deepStrictEqual(r1, ["recording", ""]);
   const r2 = await iface.ToggleDictation();
@@ -141,6 +241,14 @@ test("integration: startDbusService on a private bus, driven by a second client 
   const props = obj.getInterface("org.freedesktop.DBus.Properties");
   const st = await props.Get(IFACE_NAME, "Status");
   assert.strictEqual(st.value, "idle");
+
+  // M5: the pill signals must have crossed the real bus. The fake daemon
+  // never emits them itself — poke the service-side interface directly.
+  svc.iface.emitState("recording");
+  svc.iface.emitLevel(0.42);
+  await new Promise((r) => setTimeout(r, 300)); // let the signals round-trip
+  assert.deepStrictEqual(stateEvents, ["recording"]);
+  assert.deepStrictEqual(levelEvents, [0.42]);
 
   // and via gdbus — the exact surface the on-box checklist exercises.
   // spawn (async) so the service connection can reply while gdbus runs.

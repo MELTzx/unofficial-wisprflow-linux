@@ -14,6 +14,14 @@
  *   Status property (read) -> "idle" | "recording" | "transcribing"
  *   Fail(error:s) signal   -> emitted on utterance errors so the extension
  *                             can surface them (notify/osd).
+ *   StateChanged(state:s) signal -> "recording" | "transcribing" | "idle" on
+ *                             every daemon mode transition (the recording
+ *                             pill shows/hides off this).
+ *   Level(level:d) signal  -> peak audio level 0..1 while recording, ~20 Hz
+ *                             max (live waveform data for the pill). Tiny
+ *                             payload; dbus-next emits regardless of
+ *                             subscribers — the bus daemon discards
+ *                             unsubscribed signals cheaply.
  *
  * Auth failure (expired token) is returned as a D-Bus error
  * dev.bravix.WisprCleanroom.Relogin so the extension can show a persistent
@@ -56,6 +64,44 @@ class WisprCleanroomInterface extends dbus.interface.Interface {
     return error;
   }
 
+  /** signal: daemon mode transition — recording | transcribing | idle */
+  StateChanged(state) {
+    return state;
+  }
+
+  /** signal: peak audio level 0..1 while recording (~20 Hz max) */
+  Level(level) {
+    return level;
+  }
+
+  /**
+   * Emit StateChanged (bound to this interface). Called by the daemon wiring
+   * on every mode transition. Safe when not exported.
+   */
+  emitState(state) {
+    try { this.StateChanged(state); } catch (e) { this._log(`[dbus] StateChanged emit failed: ${e.message}`); }
+  }
+
+  /**
+   * Emit Level (bound to this interface), throttled to maxRateHz with
+   * peak-hold coalescing: audio bursts (arecord flushes several 50 ms
+   * frames per stdout tick) are folded to their max so the waveform never
+   * misses a loud frame, while the bus sees at most maxRateHz signals.
+   * Called from the audio source's "level" tap while recording. Safe when
+   * not exported.
+   */
+  emitLevel(level, maxRateHz = 20) {
+    const now = Date.now();
+    const windowMs = 1000 / maxRateHz;
+    this._pendingLevel = this._pendingLevel === undefined
+      ? level : Math.max(this._pendingLevel, level);
+    if (this._lastLevelAt !== undefined && now - this._lastLevelAt < windowMs) return;
+    const v = this._pendingLevel;
+    this._pendingLevel = undefined;
+    this._lastLevelAt = now;
+    try { this.Level(v); } catch (e) { this._log(`[dbus] Level emit failed: ${e.message}`); }
+  }
+
   get Status() {
     return this._daemon.state?.mode ?? "idle";
   }
@@ -71,6 +117,8 @@ WisprCleanroomInterface.configureMembers({
   },
   signals: {
     Fail: { signature: "s" },
+    StateChanged: { signature: "s" },
+    Level: { signature: "d" },
   },
 });
 

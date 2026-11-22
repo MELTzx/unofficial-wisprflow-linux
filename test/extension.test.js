@@ -39,6 +39,14 @@ test("gschema xml present, well-formed, correct id/key/default", () => {
   assert.match(xml, new RegExp(`id="${SCHEMA_ID}"`));
   assert.match(xml, /name="toggle-dictation"/);
   assert.match(xml, /&lt;Primary&gt;&lt;Alt&gt;space/); // default accelerator
+  // M5 pill keys
+  assert.match(xml, /type="b" name="show-pill"/);
+  assert.match(xml, /<default>true<\/default>/);
+  assert.match(xml, /name="pill-position"/);
+  assert.match(xml, /enum="org\.gnome\.shell\.extensions\.wisprcleanroom\.pill-position"/);
+  assert.match(xml, /nick="bottom-center"/);
+  assert.match(xml, /nick="top-center"/);
+  assert.match(xml, /<default>'bottom-center'<\/default>/);
   // well-formedness: xmllint if present, else DOM parse via python
   if (have("xmllint")) {
     const r = spawnSync("xmllint", ["--noout", p], { encoding: "utf8" });
@@ -59,6 +67,15 @@ test("gschema compiles + gsettings reads the default (skips without glib)", (t) 
       { encoding: "utf8", timeout: 15000, env: { ...process.env, GSETTINGS_SCHEMA_DIR: dir } });
     assert.strictEqual(g.status, 0, `gsettings failed: ${g.stderr}`);
     assert.match(g.stdout, /toggle-dictation \['<Primary><Alt>space'\]/);
+    // M5 pill keys parse with the expected defaults and enum range
+    assert.match(g.stdout, /show-pill true/);
+    assert.match(g.stdout, /pill-position 'bottom-center'/);
+    const range = spawnSync("gsettings", ["range", SCHEMA_ID, "pill-position"],
+      { encoding: "utf8", timeout: 15000, env: { ...process.env, GSETTINGS_SCHEMA_DIR: dir } });
+    assert.strictEqual(range.status, 0, `gsettings range failed: ${range.stderr}`);
+    assert.match(range.stdout, /enum/);
+    assert.match(range.stdout, /'bottom-center'/);
+    assert.match(range.stdout, /'top-center'/);
   }
 });
 
@@ -82,6 +99,22 @@ test("extension.js parses as ESM and uses the expected GNOME 45+ APIs", () => {
   assert.match(src, /ToggleDictation/);
   assert.match(src, /Gio\.bus_watch_name/);
   assert.match(src, /makeProxyWrapper/);
+  // M5 recording pill: St.DrawingArea waveform + non-reactive chrome actor
+  assert.match(src, /new St\.DrawingArea\(/);
+  assert.match(src, /connect\('repaint'/);
+  assert.match(src, /queue_repaint\(\)/);
+  assert.match(src, /get_context\(\)/);
+  assert.match(src, /addChrome\([\s\S]*affectsInputRegion: false/);
+  assert.match(src, /reactive: false/);
+  assert.match(src, /connectSignal\('StateChanged'/);
+  assert.match(src, /connectSignal\('Level'/);
+  assert.match(src, /get_boolean\('show-pill'\)/);
+  assert.match(src, /get_string\('pill-position'\)/);
+  assert.match(src, /GLib\.timeout_add/); // repaint throttle guard
+  // geometry constants from the spec
+  assert.match(src, /PILL_W = 180/);
+  assert.match(src, /PILL_H = 44/);
+  assert.match(src, /WAVE_BARS = 24/);
   // D-Bus constants must match the daemon side (src/dbus.js)
   const { BUS_NAME, OBJECT_PATH } = require("../src/dbus");
   assert.ok(src.includes(`'${BUS_NAME}'`), `extension must reference ${BUS_NAME}`);
@@ -99,6 +132,9 @@ test("prefs.js parses as ESM and wires the shortcut chooser", () => {
   assert.match(src, /ExtensionPreferences/);
   assert.match(src, /set_strv\('toggle-dictation'/);
   assert.match(src, /EventControllerKey/);
+  // M5 pill preferences
+  assert.match(src, /set_boolean\('show-pill'/);
+  assert.match(src, /set_string\('pill-position'/);
 });
 
 test("install.sh syntax + copies every extension file", (t) => {
