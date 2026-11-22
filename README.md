@@ -27,6 +27,21 @@ distribution.**
       keyboard-grabbed receiver + XTEST-synthesized hotkey press/release)
 - [x] systemd --user unit (`wispr-cleanroom.service`)
 
+### M3 — Wayland support via GNOME Shell extension (built + tested server-side; on-box verify pending)
+- [x] Daemon toggle semantics: `createDaemon().toggle()` — idle→recording /
+      recording→done+transcript; X11 hold-mode untouched
+- [x] Session D-Bus service `dev.bravix.WisprCleanroom`: `ToggleDictation()`,
+      `Status` property, `Fail` signal, `.Relogin` error (live-verified against
+      a private dbus-daemon with gdbus introspect/call/Get)
+- [x] GNOME Shell extension (45–49): addKeybinding hotkey (own gschema,
+      default Ctrl+Alt+Space), makeProxyWrapper D-Bus client, clipboard +
+      synthetic Ctrl+V paste with 150 ms restore; prefs shortcut chooser
+- [x] install.sh (user-level, compiles schema) + README Wayland section +
+      on-box checklist
+- [x] ydotool/wtype fallback kept for non-GNOME Wayland; ydotoold socket
+      detection added
+- [ ] First-run verification on the real GNOME-Wayland box (checklist in README)
+
 ## M2 install & run — Ubuntu + GNOME (X11)
 
 **Prereqs** (one-time):
@@ -104,13 +119,18 @@ npm test                  # everything incl. wire selftest
 ```
 
 ### Wayland caveats
-- Global hotkey **grabbing** is X11-only (XGrabKey). Under GNOME-Wayland the
-  daemon refuses to start rather than silently failing; log in with Xorg.
-- Text *injection* on Wayland is implemented via `ydotool` (preferred; needs
-  `sudo systemctl enable --now ydotool`) or `wtype` (wlroots-only, not GNOME).
+- **M3**: GNOME-Wayland is now supported via the bundled GNOME Shell
+  extension (`extension/` + `install.sh`) — see the M3 section above.
+  The daemon auto-detects `XDG_SESSION_TYPE=wayland` and switches to
+  D-Bus/toggle mode (no X11 grab; injection handled by the extension).
+- On non-GNOME Wayland the global *hotkey* still has no owner (compositor
+  protocol limitation); the daemon can still be driven via D-Bus, and text
+  *injection* is implemented via `ydotool` (preferred; needs
+  `sudo systemctl enable --now ydotool`) or `wtype` (wlroots-only).
   Without either, `inject()` fails with the exact apt-get lines to run.
-- The daemon is therefore X11-first; Wayland injection is exercised via
-  `src/inject.js` unit selector tests only (no compositor in CI).
+- Wayland injection is exercised via `src/inject.js` unit selector tests
+  only (no compositor in CI); the extension's Clutter paste path is
+  verify-on-box.
 
 ### Known limitations (M2)
 - No partial/hypothesis display while recording — transcript appears once,
@@ -137,6 +157,82 @@ node src/cli.js mic                   # live arecord dictation, Ctrl+C to commit
 node src/cli.js daemon                # push-to-talk daemon (M2)
 ```
 
+## M3 — Wayland support (GNOME Shell extension; built + unit/integration-tested, on-box verify pending)
+
+X11 hold-mode is unchanged and remains the default outside Wayland sessions.
+On **GNOME-Wayland** the hotkey grab and text injection move into a small
+GNOME Shell extension; the daemon serves a session D-Bus interface:
+
+- **Hotkey**: `Main.wm.addKeybinding('toggle-dictation', …)` with the
+  extension's own gschema — default `<Primary><Alt>space`, changeable in
+  extension prefs (shortcut chooser; a `gsettings` one-liner also works).
+- **Semantics**: press = toggle (idle→recording / recording→done). The daemon
+  returns the transcript in the D-Bus reply; the extension pastes it via
+  `St.Clipboard` + synthetic Ctrl+V (clipboard-indicator pattern), restoring
+  the previous clipboard text ~150 ms later.
+- **D-Bus** (owned by the daemon): name `dev.bravix.WisprCleanroom`,
+  path `/dev/bravix/WisprCleanroom`, method `ToggleDictation() → (s status, s text)`,
+  read-only property `Status`, signal `Fail(s)`; auth failures come back as
+  `dev.bravix.WisprCleanroom.Relogin` so the extension can nag about re-login.
+- **Injection ownership**: in Wayland mode the daemon's `injectApi` is a noop
+  (the extension owns injection) — prevents double-pasting. `ydotool`/`wtype`
+  stay available for non-GNOME Wayland via `src/inject.js` (CLI paths).
+
+### On-box first-run checklist (Ubuntu + GNOME-Wayland)
+
+1. Confirm session type: `echo $XDG_SESSION_TYPE` → must print `wayland`.
+2. Build/verify the daemon side (from the repo root):
+   ```bash
+   npm install && npm test        # 89 tests incl. private-bus D-Bus integration
+   node src/cli.js login          # if no token yet
+   ```
+3. Install the extension:
+   ```bash
+   sudo apt install -y libglib2.0-bin              # glib-compile-schemas
+   cd extension && ./install.sh
+   ```
+4. Log out and back in (Wayland can't hot-reload the shell; `Alt-F2 r` is X11-only).
+5. Enable the extension: `gnome-extensions enable wispr-cleanroom@bravix`
+   (or the Extensions app; `sudo apt install gnome-shell-extension-manager` if absent).
+6. Start the daemon (foreground first):
+   ```bash
+   node src/cli.js daemon
+   # expect: "wispr-cleanroom daemon (Wayland/D-Bus mode) — name dev.bravix.WisprCleanroom …"
+   ```
+7. Verify the D-Bus surface (separate terminal):
+   ```bash
+   gdbus introspect --session --dest dev.bravix.WisprCleanroom \
+     --object-path /dev/bravix/WisprCleanroom
+   gdbus call --session --dest dev.bravix.WisprCleanroom \
+     --object-path /dev/bravix/WisprCleanroom \
+     --method dev.bravix.WisprCleanroom.ToggleDictation
+   # → ('recording', ''); call again → ('done', '<transcript or empty>')
+   ```
+8. Test the hotkey (Ctrl+Alt+Space) in a text field: press → speak → press →
+   transcript pastes at the cursor, clipboard restored.
+9. Check logs if anything misbehaves:
+   ```bash
+   journalctl --user -u wispr-cleanroom -f                       # daemon
+   journalctl --user -f /usr/bin/gnome-shell | grep wispr-cleanroom  # extension
+   ```
+10. Optional persistent service: same `wispr-cleanroom.service` as X11
+    (`systemctl --user enable --now wispr-cleanroom`); the unit works
+    unchanged — Wayland mode needs no DISPLAY, only the session bus.
+
+### Verify-on-box (cannot be tested on the build server)
+
+- Exact Clutter key-event synthesis for Ctrl+V (`ev.key.keyval = Clutter.KEY_v`
+  + `stage.event()`) — implemented in tiers (struct fields → setters →
+  ydotool → clipboard-only + notification) with logging at each tier; check
+  `journalctl --user -f | grep wispr-cleanroom` for which tier fired.
+- Clipboard restore timing (150 ms) on real GNOME — bump if pastes race.
+- `addKeybinding` conflicts with any existing Ctrl+Alt+Space binding —
+  GNOME shows "shortcut already in use" in prefs; pick another combo.
+- Extension on GNOME 47–49 (developed against 45/46 API docs; metadata
+  claims 45–49, all APIs used are long-stable).
+- PipeWire screen-audio or flatpak portal quirks don't apply; arecord on
+  pipewire-alsa works (alsa plugin present by default on Ubuntu 22.04+).
+
 ## Layout
 
 - `proto/flow_api.proto` — hand-transcribed wire schema (the crown jewel)
@@ -146,11 +242,13 @@ node src/cli.js daemon                # push-to-talk daemon (M2)
 - `src/config.js` — daemon config load/validate/defaults
 - `src/x11helper.js` — X11 child proc: XGrabKey hotkey + XTEST typing (JSON-lines stdio)
 - `src/audio.js` — arecord/file audio sources, 500 ms chunker
-- `src/inject.js` — backend selector (x11 / ydotool / wtype) + typed injection
+- `src/inject.js` — backend selector (x11 / ydotool / wtype) + typed injection + `isWaylandSession()`
 - `src/status.js` — console + notify-send status
-- `src/daemon.js` — push-to-talk state machine; `createDaemon()` DI for tests
+- `src/daemon.js` — push-to-talk state machine; `createDaemon()` DI for tests; Wayland/D-Bus wiring
+- `src/dbus.js` — session D-Bus service (`dev.bravix.WisprCleanroom`)
 - `src/cli.js` — CLI entry
-- `test/*.test.js` — unit tests (node:test, no deps) + `integration.x11.test.js` (own Xvfb)
+- `extension/` — GNOME Shell extension (hotkey + clipboard/Ctrl+V injection) + `install.sh`
+- `test/*.test.js` — unit tests (node:test, no deps) + `integration.x11.test.js` (own Xvfb) + `dbus.test.js` (real private bus)
 - `wispr-cleanroom.service` — systemd --user unit
 - `extracted/flow-api-schema.json` — parsed field tables from the bundle
 - `tools/` — extraction scripts (repeatable against a fresh asar)
