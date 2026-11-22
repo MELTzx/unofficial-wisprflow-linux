@@ -104,7 +104,7 @@ class ArecordSource extends EventEmitter {
     }
     const args = ["-f", "S16_LE", "-c", "1", "-r", "16000", "-t", "raw", "-q"];
     if (this.device) args.push("-D", this.device);
-    this.proc = spawn(this.bin, args, { stdio: ["ignore", "pipe", "inherit"] });
+    this.proc = spawn(this.bin, args, { stdio: ["ignore", "pipe", "pipe"] });
     this.proc.stdout.on("data", (b) => this.chunker.push(b));
     this.proc.stderr.on("data", () => {}); // -q; arecord still chatter on exit
     this.proc.on("error", (e) => { if (!this.closed) this.emit("error", e); });
