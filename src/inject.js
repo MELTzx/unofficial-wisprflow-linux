@@ -10,9 +10,22 @@
  * On Wayland with neither tool present it fails loudly with install hints.
  */
 const { spawn, spawnSync } = require("child_process");
+const fs = require("fs");
 const path = require("path");
 
 const X11_HELPER = path.join(__dirname, "x11helper.js");
+
+/**
+ * True when running inside a Wayland session (XDG_SESSION_TYPE=wayland, or
+ * WAYLAND_DISPLAY without any DISPLAY). XDG_SESSION_TYPE wins over DISPLAY
+ * (an XWayland DISPLAY is present in GNOME-Wayland sessions too).
+ * Exported for the daemon: the Wayland/D-Bus mode keys off this and does
+ * NOT type via x11/ydotool (injection belongs to the GNOME extension).
+ */
+function isWaylandSession(env = process.env) {
+  const st = (env.XDG_SESSION_TYPE || "").toLowerCase();
+  return st === "wayland" || (!st && !!env.WAYLAND_DISPLAY && !env.DISPLAY);
+}
 
 function which(bin) {
   const r = spawnSync("which", [bin], { encoding: "utf8", timeout: 5000 });
@@ -26,7 +39,7 @@ function which(bin) {
  */
 function selectBackend(env = process.env, probes = {}) {
   const st = (env.XDG_SESSION_TYPE || "").toLowerCase();
-  const isWayland = st === "wayland" || (!st && !!env.WAYLAND_DISPLAY && !env.DISPLAY);
+  const isWayland = isWaylandSession(env);
   if (!isWayland) {
     if (env.DISPLAY) return { backend: "x11", command: null, why: `X11 session (DISPLAY=${env.DISPLAY})` };
     return {
@@ -44,7 +57,9 @@ function selectBackend(env = process.env, probes = {}) {
   return {
     backend: null,
     why: "Wayland session but no Wayland typing tool found",
-    hint: "Install one of:\n" +
+    hint: "GNOME-Wayland: install the bundled GNOME Shell extension (extension/ install.sh) — " +
+      "it owns the hotkey and injects via clipboard+Ctrl+V; no typing tool needed.\n" +
+      "Other Wayland: install one of:\n" +
       "  ydotool (works everywhere; needs the ydotoold daemon enabled):\n" +
       "    sudo apt install ydotool   # then: sudo systemctl enable --now ydotool\n" +
       "  wtype (simpler, wlroots compositors only — NOT GNOME-Wayland):\n" +
@@ -56,7 +71,19 @@ function selectBackend(env = process.env, probes = {}) {
 function probeSystem() {
   const ydotoolPath = which("ydotool");
   const wtypePath = which("wtype");
-  return { ydotool: !!ydotoolPath, wtype: !!wtypePath, ydotoolPath, wtypePath };
+  return {
+    ydotool: !!ydotoolPath, wtype: !!wtypePath, ydotoolPath, wtypePath,
+    // ydotoold listening? (ydotool without the daemon fails at use time)
+    ydotoold: checkYdotoold(),
+  };
+}
+
+/** Detect a running ydotoold: uinput socket at /run/.ydotool_socket (0.1.x)
+ *  or YDOTOOLD_SOCKET env override. Conservative: only claims running when
+ *  the socket exists; missing socket => hint, not an error. */
+function checkYdotoold() {
+  const sock = process.env.YDOTOOLD_SOCKET || "/run/.ydotool_socket";
+  try { return fs.existsSync(sock); } catch { return false; }
 }
 
 // ---------- backends ----------
@@ -217,7 +244,7 @@ async function shutdown() {
 }
 
 module.exports = {
-  selectBackend, probeSystem, inject, which,
+  selectBackend, probeSystem, inject, which, isWaylandSession,
   grabHotkey, ungrabHotkey, onHotkey, shutdown,
-  _test: { x11Start, x11Send, x11Type, waylandType, x11Dispatch, reset: () => { x11Proc = null; x11Queue = []; } },
+  _test: { x11Start, x11Send, x11Type, waylandType, x11Dispatch, checkYdotoold, reset: () => { x11Proc = null; x11Queue = []; } },
 };

@@ -34,8 +34,12 @@ function isAuthError(err) {
  *   injectApi:      { inject, grabHotkey, onHotkey, shutdown, selectBackend }
  *   status:         makeStatus() object
  *   log:            console.log-ish
+ *   onTranscript:   optional (text, {chars, backend}) => void — fired after a
+ *                   successful inject (used by the D-Bus service for the
+ *                   Wayland extension path; harmless on X11).
+ *   onError:        optional (err) => void — non-auth utterance failures.
  */
-function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log = console.log, onExit } = {}) {
+function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log = console.log, onExit, onTranscript, onError } = {}) {
   const parsed = parseHotkey(cfg.hotkey);
   const label = hotkeyLabel(parsed);
   const state = {
@@ -73,8 +77,16 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     state.capTimer.unref?.();
   }
 
+  /**
+   * Commit (stop recording) -> transcribe -> inject.
+   * Resolves to the injected transcript string, or null when nothing was
+   * captured / transcription produced no text / a non-auth error occurred
+   * (status.error already reported it). Rejects on re-login-needed.
+   * The X11 hotkey path ignores the return value; the Wayland D-Bus path
+   * returns it to the extension.
+   */
   async function commit() {
-    if (state.mode !== "recording") return;
+    if (state.mode !== "recording") return null;
     clearCap();
     state.mode = "transcribing";
     const audio = state.chunks.slice();
@@ -84,10 +96,11 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     if (audio.length === 0) {
       status.info("(no audio captured — nothing sent)");
       state.mode = "idle";
-      return;
+      return null;
     }
     status.transcribing();
     let sess = null;
+    let injectedText = null;
     try {
       // fresh token check per utterance — JWT may have expired mid-daemon
       const token = auth.loadToken();
@@ -113,17 +126,21 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
         const st = sess._statusOnce;
         if (st && st.code !== 0) throw new Error(`stream closed (${st.code}): ${st.details}`);
         status.error("no transcript returned");
-        return;
+        return null;
       }
       const r = await injectApi.inject(text, { newline: !!cfg.inject_newline });
       status.injected(r.chars, text);
+      injectedText = text;
+      if (onTranscript) { try { onTranscript(text, r); } catch {} }
     } catch (e) {
       if (e instanceof ReLoginError || isAuthError(e)) throw e; // handled by caller
       status.error(`transcription failed: ${e.message}`);
+      if (onError) { try { onError(e); } catch {} }
     } finally {
       if (sess) { try { sess.end(); } catch {} }
       if (state.mode === "transcribing") state.mode = "idle";
     }
+    return injectedText;
   }
 
   class ReLoginError extends Error {
@@ -133,6 +150,31 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
   function onHotkeyEvent(ev) {
     if (ev.state === "press") startRecording();
     else if (ev.state === "release") commit().catch(fatal);
+  }
+
+  /**
+   * Toggle semantics for push-BUTTON callers (Wayland / GNOME extension):
+   *   idle       -> start recording            -> { status: "recording" }
+   *   recording  -> commit + transcribe + wait -> { status: "done", text }
+   *                                              or { status: "done", text: null }
+   *                                              (nothing captured / no transcript;
+   *                                              status.error already reported it)
+   *   transcribing -> ignored (single utterance at a time)
+   *                 -> { status: "transcribing" }
+   * Rejects like commit() on re-login-needed (caller decides how to surface).
+   */
+  async function toggle() {
+    if (state.mode === "idle") {
+      await startRecording();
+      return state.mode === "recording"
+        ? { status: "recording" }
+        : { status: "idle", error: "audio source failed to start" };
+    }
+    if (state.mode === "recording") {
+      const text = await commit(); // may reject (auth) — caller handles
+      return { status: "done", text: text ?? null };
+    }
+    return { status: state.mode };
   }
 
   function fatal(e) {
@@ -151,7 +193,7 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     try { await injectApi.shutdown(); } catch {}
   }
 
-  return { onHotkeyEvent, startRecording, commit, shutdown, state, _fatal: fatal };
+  return { onHotkeyEvent, startRecording, commit, toggle, shutdown, state, _fatal: fatal };
 }
 
 /** Real wiring for `node src/cli.js daemon`. */
@@ -166,6 +208,13 @@ async function runDaemon({ log = console.log, sourceOverride } = {}) {
   if (exp !== null && exp <= Date.now()) { log("re-login required: node src/cli.js login"); process.exit(0); }
 
   const sel = inject.selectBackend(process.env, inject.probeSystem());
+  // Wayland (GNOME): no X11 grab — the Shell extension owns the hotkey and
+  // calls us over session D-Bus (see src/dbus.js). Injection likewise lives
+  // in the extension (clipboard+Ctrl+V), so this mode must NOT also type via
+  // x11/ydotool — see the noop injectApi in runDaemonWayland.
+  if (inject.isWaylandSession(process.env)) {
+    return runDaemonWayland({ cfg, cfgPath, sel, log, sourceOverride, status });
+  }
   if (!sel.backend) {
     status.error(`${sel.why}\n${sel.hint || ""}`.trim());
     process.exit(1);
@@ -211,4 +260,61 @@ async function runDaemon({ log = console.log, sourceOverride } = {}) {
   return d;
 }
 
-module.exports = { createDaemon, runDaemon, isAuthError };
+/**
+ * Wayland wiring: no X11 grab, no direct typing — the GNOME Shell extension
+ * owns the global hotkey and injects the transcript via clipboard+Ctrl+V.
+ * This daemon serves ToggleDictation() on the session bus and runs the
+ * audio + cloud pipeline. ydotool/wtype remain the non-GNOME fallback
+ * (src/inject.js, used by the CLI `transcribe`/`mic` paths).
+ */
+async function runDaemonWayland({ cfg, cfgPath, sel, log, sourceOverride, status }) {
+  const { loadRoot } = require("./proto");
+  const client = require("./client");
+  const { startDbusService, BUS_NAME } = require("./dbus");
+  const root = await loadRoot();
+
+  const sessionFactory = async ({ token: t, userId }) =>
+    new client.TranscribeSession(root, t.access_token, { userId });
+  const audioOpener = (srcStr) => openAudioSource(sourceOverride || srcStr);
+
+  let dead = false; // set when a D-Bus caller hit a relogin error -> exit 0
+  const d = createDaemon({
+    cfg, sessionFactory, audioOpener, status, log,
+    // Injection is owned by the GNOME extension (clipboard+Ctrl+V). If the
+    // daemon also injected via x11/ydotool the transcript would be typed
+    // twice. The extension receives the text in the ToggleDictation reply.
+    injectApi: {
+      inject: async (text) => ({ backend: "gnome-extension", chars: text.length }),
+      shutdown: async () => {},
+    },
+    onError: (e) => { try { d._dbusIface?.Fail(String(e.message || e)); } catch {} },
+  });
+
+  const svc = await startDbusService({
+    daemonApi: d,
+    log,
+    onFatal: () => { dead = true; }, // ToggleDictation rejected (auth) -> exit
+  });
+  d._dbusIface = svc.iface;
+
+  const probes = inject.probeSystem();
+  log(`wispr-cleanroom daemon (Wayland/D-Bus mode) — name ${BUS_NAME} on the session bus (config: ${cfgPath})`);
+  if (!probes.ydotool && !probes.wtype) {
+    log("[wayland] note: no ydotool/wtype found — fine with the GNOME extension " +
+        "(it injects via clipboard+Ctrl+V); for non-GNOME Wayland see README");
+  }
+  status.info(`ready — toggle dictation from the GNOME extension (D-Bus ${BUS_NAME})`);
+
+  const stop = (sig) => {
+    log(`[daemon] ${sig} — shutting down`);
+    d.shutdown().finally(async () => { await svc.stop(); process.exit(0); });
+  };
+  process.on("SIGINT", () => stop("SIGINT"));
+  process.on("SIGTERM", () => stop("SIGTERM"));
+  // if a relogin error surfaced via D-Bus, exit once the reply is out
+  const exitPoll = setInterval(() => { if (dead) { clearInterval(exitPoll); stop("relogin"); } }, 250);
+  exitPoll.unref?.();
+  return d;
+}
+
+module.exports = { createDaemon, runDaemon, runDaemonWayland, isAuthError };
