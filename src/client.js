@@ -15,7 +15,10 @@ const grpc = require("@grpc/grpc-js");
 const protobuf = require("protobufjs");
 const { loadRoot, PROTO_PATH } = require("./proto");
 
-const GRPC_HOST = "model-v31pl413.grpc.api.baseten.co:443";
+// Canonical route = inference-info.wisprflow.com/dictation_url.txt (live value:
+// inference.wisprflow.com). The Baseten direct host is only a fallback; override
+// with WISPR_GRPC_HOST. No env overrides existed before; adding this one.
+const GRPC_HOST = process.env.WISPR_GRPC_HOST || "inference.wisprflow.com:443";
 const MODEL_ID = "v31pl413";
 const MODEL_ID_HDR = `model-${MODEL_ID}`;
 const BASETEN_API_KEY = "REDACTED-BASETEN-KEY"; // static, embedded in official app
@@ -87,7 +90,23 @@ class TranscribeSession {
       this.heartbeats.push(resp.heartbeat);
       if (resp.heartbeat.commitAck) this._commitAck = true;
     }
-    if (resp.state) this.states.push(resp.state);
+    if (resp.state) {
+      this.states.push(resp.state);
+      // Live behavior (verified 21 Nov 2026): the transcript arrives via State
+      // messages — rawText during transcription, formattedText after the
+      // formatter finishes. A terminal Result message may never come on this
+      // route, so treat formatter-finished state as the final result.
+      const st = resp.state;
+      const done = st.progress?.transcriberFinished && st.progress?.formatterFinished;
+      if (done && (st.formattedText?.content || st.rawText?.content)) {
+        this.finalResult = {
+          output: st.formattedText?.content ? st.formattedText : st.rawText,
+          status: 1,
+          fromState: true,
+        };
+        if (this._onFinal) { const f = this._onFinal; this._onFinal = null; f(this.finalResult); }
+      }
+    }
     if (resp.result) {
       this.results.push(resp.result);
       this.finalResult = resp.result;

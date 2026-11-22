@@ -50,11 +50,12 @@ async function main() {
     const root = await loadRoot();
     const chunks = client.wavToChunks(fs.readFileSync(file));
     const sess = new client.TranscribeSession(root, t.access_token, { userId: t.user_id });
-    await sess.waitOpened();
+    // run() sends Init right before the first chunk (immediate: chunks are
+    // pre-loaded). Do NOT also init here — server forbids reinitialization.
     let i = 0;
     const result = await sess.run(async () => i < chunks.length ? chunks[i++] : null);
     log("RESULT STATUS:", result?.status, "(1=FORMATTED,2=ERROR,3=RAW)");
-    log("TRANSCRIPT:", result?.output?.plaintext ?? "(none)");
+    log("TRANSCRIPT:", result?.output?.plaintext ?? result?.output?.content ?? "(none)");
     sess.end();
     return;
   }
