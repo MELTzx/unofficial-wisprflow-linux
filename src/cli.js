@@ -27,6 +27,13 @@ async function main() {
     process.exit(ok ? 0 : 1);
   }
 
+  if (cmd === "daemon") {
+    const { runDaemon } = require("./daemon");
+    const sourceOverride = process.argv[3] === "--source" ? process.argv[4] : undefined;
+    await runDaemon({ log, sourceOverride });
+    return;
+  }
+
   if (cmd === "login") { await auth.deviceLogin(log); return; }
   if (cmd === "whoami") {
     const t = auth.loadToken();
@@ -100,13 +107,14 @@ async function main() {
     return;
   }
 
-  log(`wispr-cleanroom — clean-room Wispr Flow cloud client (M1)
-usage: node src/client.js <command>
+  log(`wispr-cleanroom — clean-room Wispr Flow cloud client
+usage: node src/cli.js <command>
   login      device-code login (browser)
   whoami     show cached token claims
   probe      handshake probe against the live endpoint
   transcribe <file.wav>   transcribe a 16kHz wav
   mic        live mic dictation (arecord), Ctrl+C to commit
+  daemon [--source file:<path.pcm>]  push-to-talk daemon (hotkey hold-to-record)
   selftest   local wire tests (no network)`);
 }
 

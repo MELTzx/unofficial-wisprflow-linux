@@ -23,13 +23,16 @@ const MOD_ALIASES = {
 const NAMED_KEYS = {
   space: "space", enter: "enter", return: "enter", tab: "tab",
   escape: "escape", esc: "escape", backspace: "backspace", delete: "delete",
-  insert: "insert", home: "home", end: "end", pageup: "page_up",
-  pagedown: "page_down", pgup: "page_up", pgdn: "page_down",
+  insert: "insert", home: "home", end: "end", pageup: "page_up", page_up: "page_up",
+  pagedown: "page_down", page_down: "page_down", pgup: "page_up", pgdn: "page_down",
   up: "up", down: "down", left: "left", right: "right",
   comma: "comma", period: "period", dot: "period", semicolon: "semicolon",
   slash: "slash", backslash: "backslash", apostrophe: "apostrophe",
-  grave: "grave", minus: "minus", equal: "equal", bracketleft: "bracket_left",
-  bracketright: "bracket_right", capslock: "caps_lock", numlock: "num_lock",
+  grave: "grave", minus: "minus", equal: "equal",
+  bracketleft: "bracket_left", bracket_left: "bracket_left",
+  bracketright: "bracket_right", bracket_right: "bracket_right",
+  capslock: "caps_lock", caps_lock: "caps_lock",
+  numlock: "num_lock", num_lock: "num_lock",
 };
 for (let i = 1; i <= 12; i++) NAMED_KEYS[`f${i}`] = `f${i}`;
 
@@ -82,8 +85,11 @@ function hotkeyMatches(parsed, mods, key) {
 /** Pretty printer for status lines. */
 function hotkeyLabel(parsed) {
   const pretty = { ctrl: "Ctrl", alt: "Alt", shift: "Shift", super: "Super" };
-  return [...parsed.mods].map((m) => pretty[m] ?? m).join("+") + "+" +
-    (parsed.key.length === 1 ? parsed.key.toUpperCase() : parsed.key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()));
+  const mods = [...parsed.mods].map((m) => pretty[m] ?? m);
+  const key = parsed.key.length === 1
+    ? parsed.key.toUpperCase()
+    : parsed.key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return mods.length ? mods.join("+") + "+" + key : key;
 }
 
 module.exports = { parseHotkey, hotkeyMatches, modsMatch, hotkeyLabel, MOD_ALIASES, NAMED_KEYS };
