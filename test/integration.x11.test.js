@@ -186,6 +186,7 @@ x11.createClient((err, d) => {
 }).on("error", (e) => { send({ev:"fatal", msg:e.message}); process.exit(3); });
 `;
   const file = path.join(SCRATCH, "keysynth.js");
+  fs.mkdirSync(SCRATCH, { recursive: true });
   fs.writeFileSync(file, src);
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [file], {
