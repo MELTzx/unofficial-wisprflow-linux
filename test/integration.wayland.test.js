@@ -61,18 +61,26 @@ function waitGdbus(addr, args, ms) {
   });
 }
 
+/** Start a private session bus; returns { addr, kill } (kill in t.after!). */
+function startBusDaemon(sock) {
+  const r = spawnSync("dbus-daemon",
+    ["--session", "--print-address=1", "--print-pid=2", "--fork", `--address=unix:path=${sock}`],
+    { encoding: "utf8", timeout: 10000 });
+  if (!fs.existsSync(sock)) throw new Error(`private dbus-daemon failed to start: ${r.stderr}`);
+  const pid = parseInt(r.stderr.trim().split("\n").pop(), 10);
+  return {
+    addr: `unix:path=${sock}`,
+    kill: () => { if (Number.isFinite(pid)) { try { process.kill(pid, "SIGTERM"); } catch {} } },
+  };
+}
+
 test("integration: runDaemon routes to Wayland/D-Bus mode on a private bus", { timeout: 45000 }, async (t) => {
   if (!have("dbus-daemon") || !have("gdbus")) { t.skip("dbus-daemon/gdbus not installed"); return; }
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-wayland-it-"));
-  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
-
-  // private bus
-  const sock = path.join(dir, "bus");
-  const r = spawnSync("dbus-daemon", ["--session", "--print-address", "--fork", `--address=unix:path=${sock}`],
-    { encoding: "utf8", timeout: 10000 });
-  assert.ok(fs.existsSync(sock), `dbus-daemon failed: ${r.stderr}`);
-  const addr = `unix:path=${sock}`;
+  const busd = startBusDaemon(path.join(dir, "bus"));
+  t.after(() => { busd.kill(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
+  const addr = busd.addr;
 
   // isolated config dir with an unexpired fake token
   const cfgDir = path.join(dir, "config");

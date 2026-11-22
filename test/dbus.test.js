@@ -185,6 +185,24 @@ test("daemon hooks emit the full StateChanged sequence on a toggle cycle", async
 
 // ---------- layer 2: real private bus (skips without dbus-daemon) ----------
 
+/**
+ * Start a private session bus; returns { addr, pid, kill }.
+ * dbus-daemon keeps running after its socket dir is deleted, so tests MUST
+ * kill it in t.after() — otherwise every run leaks a daemon (~86 had
+ * accumulated before this helper existed).
+ */
+function startBusDaemon(sock) {
+  const r = spawnSync("dbus-daemon",
+    ["--session", "--print-address=1", "--print-pid=2", "--fork", `--address=unix:path=${sock}`],
+    { encoding: "utf8", timeout: 10000 });
+  if (!fs.existsSync(sock)) throw new Error(`private dbus-daemon failed to start: ${r.stderr}`);
+  const pid = parseInt(r.stderr.trim().split("\n").pop(), 10);
+  return {
+    addr: `unix:path=${sock}`,
+    kill: () => { if (Number.isFinite(pid)) { try { process.kill(pid, "SIGTERM"); } catch {} } },
+  };
+}
+
 function haveDbusDaemon() {
   return spawnSync("which", ["dbus-daemon"], { encoding: "utf8" }).status === 0;
 }
@@ -206,24 +224,28 @@ function gdbusAsync(args, env, timeoutMs) {
 test("integration: startDbusService on a private bus, driven by a second client + gdbus", { timeout: 30000 }, async (t) => {
   if (!haveDbusDaemon()) { t.skip("dbus-daemon not installed"); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-dbus-it-"));
-  const sock = path.join(dir, "bus");
-  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
-  spawnSync("dbus-daemon", ["--session", "--print-address", "--fork", `--address=unix:path=${sock}`],
-    { encoding: "utf8", timeout: 10000 });
-  assert.ok(fs.existsSync(sock), "private dbus-daemon failed to start");
-  const addr = `unix:path=${sock}`;
+  const busd = startBusDaemon(path.join(dir, "bus"));
+  // teardown order matters: disconnect clients -> stop service (releaseName)
+  // -> kill the bus daemon. releaseName on an already-dead bus never gets a
+  // reply, so stop() is guarded with a timeout race.
+  let svc = null, bus = null;
+  t.after(async () => {
+    if (svc) await Promise.race([svc.stop(), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+    if (bus) { try { bus.disconnect(); } catch {} }
+    busd.kill();
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  });
+  const addr = busd.addr;
 
   // service side
-  const svc = await startDbusService({
+  svc = await startDbusService({
     daemonApi: fakeDaemon(),
     sessionFactory: () => dbus.sessionBus({ busAddress: addr }),
     log: () => {},
   });
-  t.after(() => svc.stop());
 
   // client side (same bus, second connection)
-  const bus = dbus.sessionBus({ busAddress: addr });
-  t.after(() => { try { bus.disconnect(); } catch {} });
+  bus = dbus.sessionBus({ busAddress: addr });
   const obj = await bus.getProxyObject(BUS_NAME, OBJECT_PATH);
   const iface = obj.getInterface(IFACE_NAME);
 
@@ -268,17 +290,19 @@ test("integration: startDbusService on a private bus, driven by a second client 
 test("integration: second daemon on the same bus is rejected", { timeout: 30000 }, async (t) => {
   if (!haveDbusDaemon()) { t.skip("dbus-daemon not installed"); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-dbus-it2-"));
-  const sock = path.join(dir, "bus");
-  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
-  spawnSync("dbus-daemon", ["--session", "--print-address", "--fork", `--address=unix:path=${sock}`],
-    { encoding: "utf8", timeout: 10000 });
-  const addr = `unix:path=${sock}`;
+  const busd = startBusDaemon(path.join(dir, "bus"));
+  let first = null;
+  t.after(async () => {
+    if (first) await Promise.race([first.stop(), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+    busd.kill();
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  });
+  const addr = busd.addr;
   const mk = () => startDbusService({
     daemonApi: fakeDaemon(),
     sessionFactory: () => dbus.sessionBus({ busAddress: addr }),
     log: () => {},
   });
-  const first = await mk();
-  t.after(() => first.stop());
+  first = await mk();
   await assert.rejects(() => mk(), /already owns|EXISTS|ALREADY_OWNER/i);
 });

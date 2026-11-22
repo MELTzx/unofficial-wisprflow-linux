@@ -49,18 +49,24 @@ function pcmConst(samples, value) {
 
 function startPrivateBus(dir) {
   const sock = path.join(dir, "bus");
-  spawnSync("dbus-daemon", ["--session", "--print-address", "--fork", `--address=unix:path=${sock}`],
+  const r = spawnSync("dbus-daemon",
+    ["--session", "--print-address=1", "--print-pid=2", "--fork", `--address=unix:path=${sock}`],
     { encoding: "utf8", timeout: 10000 });
   if (!fs.existsSync(sock)) throw new Error("private dbus-daemon failed to start");
-  return { addr: `unix:path=${sock}`, sock };
+  const pid = parseInt(r.stderr.trim().split("\n").pop(), 10);
+  return {
+    addr: `unix:path=${sock}`,
+    kill: () => { if (Number.isFinite(pid)) { try { process.kill(pid, "SIGTERM"); } catch {} } },
+  };
 }
 
 test("integration: real daemon child emits StateChanged=recording + Level signals on a private bus", { timeout: 45000 }, async (t) => {
   if (!have("dbus-daemon") || !have("gdbus")) { t.skip("dbus-daemon/gdbus not installed"); return; }
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-pill-it-"));
-  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
-  const { addr } = startPrivateBus(dir);
+  const busd = startPrivateBus(dir);
+  t.after(() => { busd.kill(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
+  const addr = busd.addr;
 
   // isolated config dir with an unexpired fake token
   const cfgDir = path.join(dir, "config");
@@ -154,8 +160,16 @@ test("integration: in-process Wayland wiring emits recording -> transcribing -> 
   if (!have("dbus-daemon")) { t.skip("dbus-daemon not installed"); return; }
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-pill-it2-"));
-  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
-  const { addr } = startPrivateBus(dir);
+  const busd = startPrivateBus(dir);
+  // teardown order: stop service (guarded) -> kill bus -> rm dir (see dbus.test.js)
+  let svc = null, bus = null;
+  t.after(async () => {
+    if (svc) await Promise.race([svc.stop(), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+    if (bus) { try { bus.disconnect(); } catch {} }
+    busd.kill();
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  });
+  const addr = busd.addr;
 
   const cfgDir = path.join(dir, "config");
   fs.mkdirSync(cfgDir);
@@ -171,12 +185,11 @@ test("integration: in-process Wayland wiring emits recording -> transcribing -> 
   const { createDaemon } = require("../src/daemon");
   const { makeStatus } = require("../src/status");
   const { openAudioSource } = require("../src/audio");
-  const svc = await startDbusService({
+  svc = await startDbusService({
     daemonApi: { state: { mode: "idle" }, toggle: async () => ({}) }, // replaced below
     sessionFactory: () => dbus.sessionBus({ busAddress: addr }),
     log: () => {},
   });
-  t.after(() => svc.stop());
   const sink = { lines: [], write(s) { this.lines.push(s); } };
   const d = createDaemon({
     cfg: { hotkey: "ctrl+alt+space", audio: { source: "auto" }, notify: false,
@@ -195,8 +208,7 @@ test("integration: in-process Wayland wiring emits recording -> transcribing -> 
     onLevel: (v) => svc.iface.emitLevel(v),
   });
   svc.iface; // eslint-disable-line no-unused-expressions
-  const bus = dbus.sessionBus({ busAddress: addr });
-  t.after(() => { try { bus.disconnect(); } catch {} });
+  bus = dbus.sessionBus({ busAddress: addr });
   const obj = await bus.getProxyObject(BUS_NAME, OBJECT_PATH);
   const iface = obj.getInterface(IFACE_NAME);
   const states = [];
