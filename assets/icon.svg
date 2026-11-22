@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Wispr Flow — voice dictation</title>
+  <!-- mic capsule -->
+  <rect x="48" y="14" width="32" height="56" rx="16" fill="#7c4dff"/>
+  <!-- capsule grill -->
+  <g stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.85">
+    <line x1="56" y1="30" x2="72" y2="30"/>
+    <line x1="56" y1="42" x2="72" y2="42"/>
+    <line x1="56" y1="54" x2="72" y2="54"/>
+  </g>
+  <!-- cradle -->
+  <path d="M40 52v14a24 24 0 0 0 48 0V52" fill="none" stroke="#7c4dff" stroke-width="8" stroke-linecap="round"/>
+  <!-- stand + base -->
+  <line x1="64" y1="90" x2="64" y2="106" stroke="#7c4dff" stroke-width="8" stroke-linecap="round"/>
+  <line x1="46" y1="114" x2="82" y2="114" stroke="#7c4dff" stroke-width="8" stroke-linecap="round"/>
+</svg>

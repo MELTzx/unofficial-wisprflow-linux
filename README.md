@@ -89,6 +89,63 @@ graphical session" — enable `loginctl enable-linger` is NOT enough on some
 setups; simplest reliable path is running the foreground command from a
 terminal inside the session.
 
+### Autostart & app launcher
+
+One command wires up both login autostart and the Super-key app entry
+(idempotent — safe to re-run, also after moving the repo):
+
+```bash
+./scripts/install-desktop.sh          # install + enable at login
+./scripts/install-desktop.sh --now    # same, and start the daemon immediately
+./scripts/install-desktop.sh -u       # uninstall (disable + remove files)
+```
+
+It installs, all user-level (no root):
+
+1. **Autostart** — renders `wispr-cleanroom.service` with this checkout's
+   absolute `WorkingDirectory`/`ExecStart` into `~/.config/systemd/user/`,
+   then `daemon-reload` + `systemctl --user enable`. The unit binds to
+   `graphical-session.target`, so the daemon starts at each login.
+2. **Icon** — `assets/icon.svg` (mic glyph) →
+   `~/.local/share/icons/hicolor/scalable/apps/wispr-cleanroom.svg`.
+3. **Launcher** — `~/.local/share/applications/wispr-cleanroom.desktop`
+   (Name=*Wispr Flow*, `Terminal=false`, `Exec=<repo>/scripts/wispr-app.sh`,
+   Keywords include `wisprflow`). Press **Super, type `wisprflow`, click**.
+   `update-desktop-database` runs when present (best-effort).
+
+**What the launcher does** (`scripts/wispr-app.sh`): daemon already running →
+notification "Wispr Flow already running"; otherwise `systemctl --user start`
++ "Wispr Flow started — press the hotkey to dictate". Without a systemd user
+session (or if the start fails) it falls back to `nohup node src/cli.js daemon`
+logging to `~/.cache/wispr-cleanroom/daemon.log`. On Wayland it also checks
+`gnome-extensions show wispr-cleanroom@bravix` and hints the enable command
+when the extension is off.
+
+**X11 vs Wayland:**
+- **X11** — autostart alone is enough: the daemon grabs the hotkey itself
+  (XGrabKey) and injects text via XTEST.
+- **Wayland (GNOME)** — the daemon alone is *not* enough: hotkey + injection
+  live in the GNOME Shell extension. Install (`cd extension && ./install.sh`)
+  and **enable it** (`gnome-extensions enable wispr-cleanroom@bravix`), then
+  re-login. The launcher warns if it's missing/disabled.
+
+**Change / disable / inspect:**
+
+```bash
+systemctl --user disable wispr-cleanroom   # stop autostarting at login
+systemctl --user disable --now wispr-cleanroom   # ...and stop it now
+journalctl --user -u wispr-cleanroom -f    # daemon logs (status lines)
+~/.cache/wispr-cleanroom/daemon.log        # logs (nohup fallback only)
+```
+
+*Verify-on-box (needs a real login session; unit-tested here only against
+stubbed `systemctl`/`gnome-extensions` and a fake `$HOME`):*
+1. `./scripts/install-desktop.sh --now` → `systemctl --user status wispr-cleanroom` shows active; re-login → starts on its own.
+2. Super → type `wisprflow` → the mic icon appears → click → "Wispr Flow started" notification; clicking again says "already running".
+3. Icon visible in the app grid / search (hicolor cache: log out/in or `gtk-update-icon-cache` if stale).
+4. On Wayland with the extension disabled, the launcher's hint notification appears.
+
+
 **Config** — `~/.config/wispr-cleanroom/config.json` (auto-created):
 ```json
 {
@@ -253,6 +310,9 @@ GNOME Shell extension; the daemon serves a session D-Bus interface:
 - `src/dbus.js` — session D-Bus service (`dev.bravix.WisprCleanroom`)
 - `src/cli.js` — CLI entry
 - `extension/` — GNOME Shell extension (hotkey + clipboard/Ctrl+V injection) + `install.sh`
+- `scripts/install-desktop.sh` — idempotent desktop integration (autostart + icon + .desktop launcher)
+- `scripts/wispr-app.sh` — app launcher Exec target (start/already-running + nohup fallback + Wayland extension hint)
+- `assets/icon.svg` — mic glyph installed as the `wispr-cleanroom` hicolor icon
 - `test/*.test.js` — unit tests (node:test, no deps) + `integration.x11.test.js` (own Xvfb) + `dbus.test.js` (real private bus)
 - `wispr-cleanroom.service` — systemd --user unit
 - `extracted/flow-api-schema.json` — parsed field tables from the bundle
