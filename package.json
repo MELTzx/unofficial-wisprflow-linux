@@ -9,7 +9,10 @@
     "wispr-cleanroom": "src/cli.js"
   },
   "scripts": {
-    "test": "node test/wire.test.js",
+    "test": "node --test \"test/*.test.js\"",
+    "test:unit": "node --test test/hotkey.test.js test/config.test.js test/inject.test.js test/audio.test.js test/status.test.js test/daemon.test.js",
+    "test:integration": "node --test test/integration.x11.test.js",
+    "selftest": "node src/cli.js selftest",
     "start": "node src/cli.js"
   },
   "dependencies": {

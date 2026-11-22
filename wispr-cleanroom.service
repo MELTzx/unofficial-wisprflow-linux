@@ -1,0 +1,19 @@
+[Unit]
+Description=Wispr Flow cleanroom dictation daemon (push-to-talk)
+# Start after the graphical session is up so DISPLAY/XDG_SESSION_TYPE are set.
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+# Adjust to where the repo lives on your machine.
+WorkingDirectory=%h/.hermes/profiles/bravix-orchestrator/workspace/wispr-flow-linux-cleanroom
+ExecStart=/usr/bin/node src/cli.js daemon
+Restart=on-failure
+RestartSec=3
+# The daemon needs: the X server (XTEST + XGrabKey), the mic (arecord),
+# notify-send (optional), and the Wispr token at ~/.config/wispr-cleanroom/auth.json
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=graphical-session.target

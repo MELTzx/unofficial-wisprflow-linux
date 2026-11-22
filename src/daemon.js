@@ -94,7 +94,10 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
       const exp = token ? auth.jwtExpiresAt(token.access_token) : null;
       if (!token || (exp !== null && exp <= Date.now())) throw new ReLoginError();
       sess = await sessionFactory({ token, userId: token.user_id });
-      await sess.waitOpened();
+      // Init must go out IMMEDIATELY (server deadline: 3s). Do NOT wait for
+      // waitOpened() — that helper resolves on stream status (i.e. at end);
+      // the live-proven ordering is client.js run(): write Init first, gRPC
+      // queues the write until TLS connects.
       await sess.sendInit();
       for (const b of audio) await sess.sendAudio([b]);
       await sess.sendCommit();
