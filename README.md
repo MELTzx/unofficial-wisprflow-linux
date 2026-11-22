@@ -68,8 +68,9 @@ the login screen (gear icon) before using the daemon. Verify with:
 **Run in the foreground:**
 ```bash
 node src/cli.js daemon
-# → "ready on X11 session … — hold the hotkey, speak, release to transcribe"
-# Hold Ctrl+Alt+Space, speak, release. Transcript is typed at your cursor.
+# → "ready on X11 session … — press to start, press again to transcribe"
+# Press Ctrl+Alt+Space to start, speak, press again to transcribe at your cursor.
+# (legacy press-and-hold: set "hotkey_mode": "hold" in the config)
 ```
 
 **Run as a systemd --user service:**
@@ -92,6 +93,7 @@ terminal inside the session.
 ```json
 {
   "hotkey": "ctrl+alt+space",
+  "hotkey_mode": "toggle",
   "backend": "auto",
   "audio": { "source": "auto" },
   "notify": true,
@@ -100,8 +102,9 @@ terminal inside the session.
 }
 ```
 - `hotkey`: `mod+<key>` = Ctrl+Alt (GNOME-safe); f1..f12, letters, digits, named keys
+- `hotkey_mode`: `"toggle"` (default — press to start, press again to transcribe) or `"hold"` (legacy press-and-hold: release commits); X11 only, the Wayland path always toggles
 - `audio.source`: `"auto"` (default arecord), `"arecord:hw:1,0"` (explicit ALSA device), or `"file:/path.pcm"` (offline/testing — 16 kHz s16le mono raw or WAV)
-- `max_rec_seconds`: 1..600; over-long hold auto-commits
+- `max_rec_seconds`: 1..600; over-long hold/recording auto-commits
 
 **Offline smoke test** (no mic, no network):
 ```bash
@@ -136,7 +139,7 @@ npm test                  # everything incl. wire selftest
 - No partial/hypothesis display while recording — transcript appears once,
   after release (server sends raw states; we wait for the formatter).
 - Single utterance at a time; a second press during transcription is ignored.
-- `max_rec_seconds` auto-commits mid-hold (default 60 s).
+- `max_rec_seconds` auto-commits mid-recording (default 60 s).
 - Auth failures print `re-login required` and exit 0 (deliberate: systemd
   shows it in the journal instead of restart-looping).
 - Unicode beyond latin-1 is typed via the 0x01000000+ keysym convention and
@@ -159,7 +162,9 @@ node src/cli.js daemon                # push-to-talk daemon (M2)
 
 ## M3 — Wayland support (GNOME Shell extension; built + unit/integration-tested, on-box verify pending)
 
-X11 hold-mode is unchanged and remains the default outside Wayland sessions.
+X11 and Wayland now share toggle semantics: press to start, press again to
+transcribe (`"hotkey_mode": "toggle"` is the default; X11 can opt back into
+legacy press-and-hold with `"hotkey_mode": "hold"`).
 On **GNOME-Wayland** the hotkey grab and text injection move into a small
 GNOME Shell extension; the daemon serves a session D-Bus interface:
 

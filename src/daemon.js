@@ -2,8 +2,10 @@
 /**
  * Push-to-talk daemon.
  *
- * State machine: idle -> (hotkey press) recording -> (release) transcribing
- *   -> injecting -> idle
+ * State machine: idle -> (hotkey press) recording -> (second press in
+ *   hotkey_mode "toggle", key release in "hold") transcribing -> injecting
+ *   -> idle. Default hotkey_mode is "toggle"; "hold" is the legacy behavior.
+ *   (Wayland D-Bus callers always drive toggle() and are mode-independent.)
  *
  * Safety: max_rec_seconds auto-commits an over-long hold; auth failures
  * (UNAUTHENTICATED / expired token) print "re-login required" and exit(0).
@@ -149,9 +151,25 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     constructor() { super("re-login required: access token missing or expired"); this.relogin = true; }
   }
 
+  /**
+   * Hotkey edge handler (X11 path). Behavior depends on cfg.hotkey_mode:
+   *  - "toggle" (default): press starts recording when idle, a second press
+   *    commits (record → transcribe → inject); release events are ignored.
+   *  - "hold" (legacy): press starts recording, release commits.
+   * The Wayland D-Bus path drives toggle() directly and is unaffected.
+   */
   function onHotkeyEvent(ev) {
-    if (ev.state === "press") startRecording();
-    else if (ev.state === "release") commit().catch(fatal);
+    if (cfg.hotkey_mode === "hold") {
+      if (ev.state === "press") startRecording();
+      else if (ev.state === "release") commit().catch(fatal);
+      return;
+    }
+    // toggle mode: every press flips the state; release is noise
+    if (ev.state === "press") {
+      if (state.mode === "idle") startRecording();
+      else if (state.mode === "recording") commit().catch(fatal);
+      // transcribing: ignored — single utterance at a time (same as toggle())
+    }
   }
 
   /**
@@ -251,7 +269,11 @@ async function runDaemon({ log = console.log, sourceOverride } = {}) {
     status.error(`hotkey grab failed: ${e.message}`);
     process.exit(1);
   }
-  status.info(`ready on ${sel.why} — hold the hotkey, speak, release to transcribe`);
+  status.info(`ready on ${sel.why} — ${
+    cfg.hotkey_mode === "hold"
+      ? "hold the hotkey, speak, release to transcribe"
+      : "press to start, press again to transcribe"
+  }`);
 
   const stop = (sig) => {
     log(`[daemon] ${sig} — shutting down`);

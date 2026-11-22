@@ -77,3 +77,19 @@ test("configPath respects WISPR_CLEANROOM_CONFIG", () => {
     assert.strictEqual(configPath(), path.join(dir, "config.json"));
   } finally { prev === undefined ? delete process.env.WISPR_CLEANROOM_CONFIG : (process.env.WISPR_CLEANROOM_CONFIG = prev); }
 });
+
+test("hotkey_mode defaults to \"toggle\"", () => {
+  const { cfg } = loadConfig(tmpCfg("mode-default"));
+  assert.strictEqual(cfg.hotkey_mode, "toggle");
+  assert.strictEqual(DEFAULTS.hotkey_mode, "toggle");
+});
+
+test("hotkey_mode accepts toggle and hold; rejects anything else with a hint", () => {
+  assert.strictEqual(loadConfig(tmpCfg("m1", { hotkey_mode: "toggle" })).cfg.hotkey_mode, "toggle");
+  assert.strictEqual(loadConfig(tmpCfg("m2", { hotkey_mode: "hold" })).cfg.hotkey_mode, "hold");
+  assert.throws(() => loadConfig(tmpCfg("m3", { hotkey_mode: "press" })), /hotkey_mode must be "toggle" or "hold"/);
+  assert.throws(() => loadConfig(tmpCfg("m4", { hotkey_mode: 1 })), /hotkey_mode/);
+  // error mentions the config file and the fix
+  assert.throws(() => loadConfig(tmpCfg("m5", { hotkey_mode: "TOGGLE" })), (e) =>
+    /config .*config\.json/.test(e.message) && /"hotkey_mode": "hold"/.test(e.message));
+});

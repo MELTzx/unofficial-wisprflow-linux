@@ -4,6 +4,8 @@
  * Schema (all optional, defaults shown):
  * {
  *   "hotkey": "ctrl+alt+space",
+ *   "hotkey_mode": "toggle",    // "toggle" (press to start, press again to
+ *                               //  transcribe) | "hold" (press-and-hold)
  *   "backend": "auto" | "x11" | "wayland-ydotool" | "wayland-wtype" | ...,
  *   "audio": { "source": "auto" | "arecord:<device>" | "pw-cat" | "file:<path>" },
  *   "notify": true,           // notify-send in addition to console
@@ -18,6 +20,7 @@ const { parseHotkey } = require("./hotkey");
 
 const DEFAULTS = Object.freeze({
   hotkey: "ctrl+alt+space",
+  hotkey_mode: "toggle",
   backend: "auto",
   audio: { source: "auto" },
   notify: true,
@@ -65,6 +68,11 @@ function loadConfig(p = configPath()) {
   catch (e) { throw new Error(`config ${p}: ${e.message}`); }
   if (typeof cfg.max_rec_seconds !== "number" || cfg.max_rec_seconds < 1 || cfg.max_rec_seconds > 600) {
     throw new Error(`config ${p}: max_rec_seconds must be 1..600`);
+  }
+  if (cfg.hotkey_mode !== "toggle" && cfg.hotkey_mode !== "hold") {
+    throw new Error(
+      `config ${p}: hotkey_mode must be "toggle" or "hold" (got ${JSON.stringify(cfg.hotkey_mode)})` +
+      ` — set "hotkey_mode": "hold" for press-and-hold, or remove the key to use toggle`);
   }
   return { cfg, parsedHotkey: parsed, path: p, existed: fs.existsSync(p) };
 }

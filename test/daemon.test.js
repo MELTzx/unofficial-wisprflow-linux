@@ -9,7 +9,7 @@ const { createDaemon, isAuthError } = require("../src/daemon");
 const { EventEmitter } = require("node:events");
 
 const CFG = {
-  hotkey: "ctrl+alt+space", backend: "auto", audio: { source: "auto" },
+  hotkey: "ctrl+alt+space", hotkey_mode: "hold", backend: "auto", audio: { source: "auto" },
   notify: false, inject_newline: false, max_rec_seconds: 60,
 };
 
@@ -133,4 +133,48 @@ test("double press ignored; commit before press ignored", async () => {
   assert.strictEqual(d.state.mode, "recording");
   d.onHotkeyEvent({ state: "release" });
   await new Promise((r) => setTimeout(r, 30));
+});
+
+// --- hotkey_mode: toggle (default) --------------------------------------
+
+test("toggle mode (default cfg): press -> recording, second press -> inject transcript", async () => {
+  // CFG above pins hold for the legacy tests; undefined overrides it and
+  // faithfully exercises the "key absent" path (config default is toggle)
+  const { d, injected, sink } = makeD({ cfg: { hotkey_mode: undefined } });
+  d.onHotkeyEvent({ state: "press" });
+  assert.strictEqual(d.state.mode, "recording");
+  d.state.source.emit("chunk", Buffer.alloc(16000));
+  d.onHotkeyEvent({ state: "press" }); // second press commits
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepStrictEqual(injected, ["hello world"]);
+  assert.strictEqual(d.state.mode, "idle");
+  assert.match(sink.lines.join("\n"), /injected 11 chars/);
+});
+
+test("toggle mode: release events are ignored", async () => {
+  const { d, injected } = makeD({ cfg: { hotkey_mode: undefined } });
+  d.onHotkeyEvent({ state: "press" });
+  d.state.source.emit("chunk", Buffer.alloc(16000));
+  d.onHotkeyEvent({ state: "release" }); // must NOT commit
+  await new Promise((r) => setTimeout(r, 80));
+  assert.deepStrictEqual(injected, []); // nothing injected
+  assert.strictEqual(d.state.mode, "recording"); // still recording
+  d.state.source.stop().catch(() => {});
+});
+
+test("toggle mode: explicit \"toggle\" behaves the same as default", async () => {
+  const { d } = makeD({ cfg: { hotkey_mode: "toggle" } });
+  d.onHotkeyEvent({ state: "press" });
+  assert.strictEqual(d.state.mode, "recording");
+});
+
+test("hold mode regression: press records, release commits", async () => {
+  const { d, injected } = makeD({ cfg: { hotkey_mode: "hold" } });
+  d.onHotkeyEvent({ state: "press" });
+  assert.strictEqual(d.state.mode, "recording");
+  d.state.source.emit("chunk", Buffer.alloc(16000));
+  d.onHotkeyEvent({ state: "release" });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepStrictEqual(injected, ["hello world"]);
+  assert.strictEqual(d.state.mode, "idle");
 });

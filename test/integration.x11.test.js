@@ -275,7 +275,7 @@ test("integration: hotkey grab fires on XTEST-synthesized chord; typing round-tr
   const TRANSCRIPT = "cleanroom daemon loop works";
   const sinkLines = [];
   const d = createDaemon({
-    cfg: { hotkey: "ctrl+alt+space", audio: { source: `file:${pcmFile}` }, notify: false,
+    cfg: { hotkey: "ctrl+alt+space", hotkey_mode: "hold", audio: { source: `file:${pcmFile}` }, notify: false,
       inject_newline: false, max_rec_seconds: 30 },
     sessionFactory: async () => ({
       waitOpened: async () => {}, sendInit: async () => {}, sendAudio: async () => {},
