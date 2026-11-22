@@ -56,16 +56,18 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     if (state.mode !== "idle") return;
     state.mode = "recording";
     state.chunks = [];
+    state.lastError = null;
     try {
       state.source = audioOpener(cfg.audio.source);
     } catch (e) {
       status.error(e.message);
       state.mode = "idle";
+      state.lastError = e.message;
       return;
     }
     state.source.on("chunk", (b) => state.chunks.push(b));
     state.source.on("error", (e) => { status.error(`audio: ${e.message}`); });
-    try { state.source.start(); } catch (e) { status.error(e.message); state.mode = "idle"; return; }
+    try { state.source.start(); } catch (e) { status.error(e.message); state.mode = "idle"; state.lastError = e.message; return; }
     status.recording(label);
     clearCap();
     state.capTimer = setTimeout(() => {
@@ -168,7 +170,7 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
       await startRecording();
       return state.mode === "recording"
         ? { status: "recording" }
-        : { status: "idle", error: "audio source failed to start" };
+        : { status: "idle", error: state.lastError || "audio source failed to start" };
     }
     if (state.mode === "recording") {
       const text = await commit(); // may reject (auth) — caller handles

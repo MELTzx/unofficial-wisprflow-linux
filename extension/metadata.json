@@ -1,0 +1,8 @@
+{
+  "uuid": "wispr-cleanroom@bravix",
+  "name": "Wispr Cleanroom Dictation",
+  "description": "Global dictation hotkey for the wispr-cleanroom daemon (Wayland): toggle recording, transcript is pasted at the cursor via clipboard + Ctrl+V.",
+  "shell-version": ["45", "46", "47", "48", "49"],
+  "settings-schema": "org.gnome.shell.extensions.wisprcleanroom",
+  "version": 3
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  wispr-cleanroom GNOME Shell extension settings.
+  Schema id is referenced from metadata.json ("settings-schema").
+  The toggle-dictation key is an accelerator consumed by Main.wm.addKeybinding.
+-->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.wisprcleanroom"
+          path="/org/gnome/shell/extensions/wisprcleanroom/">
+    <key type="as" name="toggle-dictation">
+      <default>['&lt;Primary&gt;&lt;Alt&gt;space']</default>
+      <summary>Toggle dictation</summary>
+      <description>
+        Global shortcut that toggles wispr-cleanroom dictation: press once to
+        start recording, press again to stop — the transcript is pasted at the
+        cursor via clipboard + Ctrl+V. Change it in the extension preferences.
+      </description>
+    </key>
+  </schema>
+</schemalist>

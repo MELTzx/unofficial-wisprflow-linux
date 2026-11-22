@@ -94,17 +94,29 @@ async function startDbusService({
   onFatal = null,
 } = {}) {
   const bus = sessionFactory();
-  await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("D-Bus connect timeout (10s)")), 10000);
-    bus.once("connect", () => { clearTimeout(t); resolve(); });
-    bus.once("error", (e) => { clearTimeout(t); reject(e); });
-  });
+  try {
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("D-Bus connect timeout (10s)")), 10000);
+      bus.once("connect", () => { clearTimeout(t); resolve(); });
+      bus.once("error", (e) => { clearTimeout(t); reject(e); });
+    });
+  } catch (e) {
+    try { bus.disconnect(); } catch {}
+    throw e;
+  }
 
   const iface = new WisprCleanroomInterface(daemonApi, { log, onFatal });
   bus.export(OBJECT_PATH, iface);
 
-  const reply = await bus.requestName(BUS_NAME, dbus.NameFlag.ALLOW_REPLACEMENT | dbus.NameFlag.DO_NOT_QUEUE);
+  let reply;
+  try {
+    reply = await bus.requestName(BUS_NAME, dbus.NameFlag.ALLOW_REPLACEMENT | dbus.NameFlag.DO_NOT_QUEUE);
+  } catch (e) {
+    try { bus.disconnect(); } catch {}
+    throw e;
+  }
   if (reply !== dbus.RequestNameReply.PRIMARY_OWNER) {
+    try { bus.disconnect(); } catch {}
     throw new Error(`another daemon already owns ${BUS_NAME} (reply ${reply})`);
   }
   log(`[dbus] serving ${BUS_NAME} at ${OBJECT_PATH}`);
