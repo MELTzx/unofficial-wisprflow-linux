@@ -5,13 +5,16 @@
   "description": "Clean-room Linux client for the Wispr Flow cloud dictation protocol (Bravix internal, not for distribution)",
   "type": "commonjs",
   "main": "src/client.js",
-  "bin": { "wispr-cleanroom": "src/cli.js" },
+  "bin": {
+    "wispr-cleanroom": "src/cli.js"
+  },
   "scripts": {
     "test": "node test/wire.test.js",
     "start": "node src/cli.js"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.12.0",
-    "protobufjs": "^7.5.0"
+    "protobufjs": "^7.5.0",
+    "x11": "^4.4.0"
   }
 }
