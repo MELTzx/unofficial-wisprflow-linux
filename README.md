@@ -316,6 +316,50 @@ GNOME Shell extension; the daemon serves a session D-Bus interface:
 - PipeWire screen-audio or flatpak portal quirks don't apply; arecord on
   pipewire-alsa works (alsa plugin present by default on Ubuntu 22.04+).
 
+## M6 — Auth resilience (token auto-refresh + bus-restart reconnect)
+
+Two failure modes that used to kill dictation are now self-healing.
+
+**1. Token auto-refresh.** The daemon no longer dies when the Wispr access
+token nears its expiry. Renewal is **silent and browserless**: we re-use the
+official client's own `completeDeviceCodeWithToken` route — `POST
+https://api.wisprflow.ai/device/complete` with `Authorization:
+<access_token>` and a fresh random `device_code` + the current token pair,
+then read the pair back via `/device/poll`. Live-verified 23 Nov 2026: the
+server blesses the code and returns a usable pair (currently the same pair,
+no rotation — we persist whatever it returns).
+
+- Proactive: every 6 h the daemon checks the JWT; inside **24 h of expiry**
+  it renews (token file rewritten at 0600; the per-utterance `loadToken()`
+  picks the new token up immediately).
+- Reactive: if an utterance still hits an expired token, the daemon tries
+  one silent renewal **before** surfacing the `Relogin` D-Bus error.
+- Interactive browser login now only happens when there is no token at all,
+  or renewal is refused by the server while the token is already expired
+  (`ensureToken(force)` remains available programmatically). Renewal failures
+  back off for 60 s and concurrent renewals share one in-flight attempt.
+- No token material is ever logged — logs say "renewed"/"refused (HTTP N)".
+
+**2. Bus-restart reconnect.** If the session bus dies or restarts (GNOME
+session quirks, `dbus` upgrades), the daemon used to hold a dead connection
+forever. `startDbusService()` now detects loss two ways and self-heals:
+
+- immediate: the connection's `error` event (fires on any write to the dead
+  stream), and
+- a **health poll** (`org.freedesktop.DBus.GetId` round-trip, 60 s default)
+  because an idle daemon never writes and dbus-next swallows clean EOF —
+  this is what catches a silently killed bus.
+
+On detection it retries `connect + export + requestName` with exponential
+backoff (2 s → 30 s cap) until the bus returns, then re-owns
+`dev.bravix.WisprCleanroom`. `svc.iface`/`svc.bus` are **live getters**, so
+the daemon's signal emitters (pill StateChanged/Level/Fail) automatically
+flow to the new connection — no re-wiring, no daemon restart. The extension
+re-syncs on the name appearing (existing M3 behavior).
+
+Tests: `test/auth-renew.test.js` (10, mocked network), 
+`test/dbus-reconnect.test.js` (1, real private bus killed & restarted).
+
 ## M5 — Recording pill
 
 While recording, the GNOME Shell extension shows a small always-on-top pill

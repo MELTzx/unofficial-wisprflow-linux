@@ -117,9 +117,15 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
     let injectedText = null;
     try {
       // fresh token check per utterance — JWT may have expired mid-daemon
-      const token = auth.loadToken();
+      let token = auth.loadToken();
       const exp = token ? auth.jwtExpiresAt(token.access_token) : null;
-      if (!token || (exp !== null && exp <= Date.now())) throw new ReLoginError();
+      if (!token) throw new ReLoginError();
+      if (exp !== null && exp <= Date.now()) {
+        // last-chance silent renewal (M6) before surfacing Relogin to the user
+        const nt = await auth.silentRenew(log);
+        if (!nt) throw new ReLoginError();
+        token = auth.loadToken();
+      }
       sess = await sessionFactory({ token, userId: token.user_id });
       // Init must go out IMMEDIATELY (server deadline: 3s). Do NOT wait for
       // waitOpened() — that helper resolves on stream status (i.e. at end);
@@ -321,16 +327,19 @@ async function runDaemonWayland({ cfg, cfgPath, sel, log, sourceOverride, status
       inject: async (text) => ({ backend: "gnome-extension", chars: text.length }),
       shutdown: async () => {},
     },
-    onError: (e) => { try { d._dbusIface?.Fail(String(e.message || e)); } catch {} },
-    onStateChange: (s) => { try { d._dbusIface?.emitState(s); } catch {} },
-    onLevel: (v) => { try { d._dbusIface?.emitLevel(v); } catch {} },
+    onError: (e) => { try { svc.iface?.Fail(String(e.message || e)); } catch {} },
+    onStateChange: (s) => { try { svc.iface?.emitState(s); } catch {} },
+    onLevel: (v) => { try { svc.iface?.emitLevel(v); } catch {} },
   });
 
   const svc = await startDbusService({
     daemonApi: d,
     log,
     onFatal: () => { dead = true; }, // ToggleDictation rejected (auth) -> exit
+    onReconnect: (n) => { try { svc?.iface?.emitState(d.state?.mode ?? "idle"); } catch {} },
   });
+  // note: svc.iface is a live getter — after a bus restart it points at the
+  // new connection, so the daemonApi hooks above need no re-wiring.
   d._dbusIface = svc.iface;
 
   const probes = inject.probeSystem();
@@ -341,8 +350,31 @@ async function runDaemonWayland({ cfg, cfgPath, sel, log, sourceOverride, status
   }
   status.info(`ready — toggle dictation from the GNOME extension (D-Bus ${BUS_NAME})`);
 
+  // M6: proactive token renewal — silent browserless refresh (device/complete
+  // route) whenever the JWT enters its 24h expiry window, so dictation never
+  // dies at token expiry. Per-utterance loadToken() re-reads the file, so a
+  // successful renewal immediately arms the next dictation.
+  const refreshToken = async () => {
+    try {
+      const t = auth.loadToken();
+      if (!t?.access_token) return;
+      const exp = auth.jwtExpiresAt(t.access_token);
+      if (exp !== null && exp - Date.now() < auth.REFRESH_MARGIN_MS) {
+        const nt = await auth.silentRenew(log);
+        if (!nt && exp <= Date.now()) {
+          status.error("[auth] token expired and silent renewal failed — next dictation will ask for relogin");
+        }
+      }
+    } catch {}
+  };
+  const tokenTimer = setInterval(refreshToken, 6 * 3600 * 1000);
+  tokenTimer.unref?.();
+  const tokenKick = setTimeout(refreshToken, 3000); // heal an already-stale token at startup
+  tokenKick.unref?.();
+
   const stop = (sig) => {
     log(`[daemon] ${sig} — shutting down`);
+    clearInterval(tokenTimer); clearTimeout(tokenKick);
     d.shutdown().finally(async () => { await svc.stop(); process.exit(0); });
   };
   process.on("SIGINT", () => stop("SIGINT"));
