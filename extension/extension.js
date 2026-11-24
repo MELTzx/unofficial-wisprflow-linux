@@ -31,6 +31,8 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'dev.bravix.WisprCleanroom';
@@ -53,6 +55,12 @@ const IFACE_XML = `
       <arg type="s" direction="out" name="status"/>
       <arg type="s" direction="out" name="text"/>
     </method>
+    <method name="RenewToken">
+      <arg type="s" direction="out" name="result"/>
+    </method>
+    <method name="TokenInfo">
+      <arg type="s" direction="out" name="info"/>
+    </method>
     <property type="s" name="Status" access="read"/>
     <signal name="Fail">
       <arg type="s" name="error"/>
@@ -68,12 +76,108 @@ const IFACE_XML = `
 
 const ProxyWrapper = Gio.DBusProxy.makeProxyWrapper(IFACE_XML);
 
+/**
+ * Panel indicator (M7): mic icon + status dot in the top bar, dropdown with
+ * dictation state, toggle, prefs, daemon restart, log viewer, and token
+ * renew. Status reflects the D-Bus name presence + last StateChanged mode.
+ */
+class WisprIndicator extends PanelMenu.Button {
+    constructor(ext) {
+        super(0.0, 'Wispr Cleanroom', false);
+        this._ext = ext;
+
+        const box = new St.BoxLayout({ style: 'spacing: 6px;' });
+        this._icon = new St.Icon({
+            icon_name: 'audio-input-microphone-symbolic',
+            style_class: 'system-status-icon',
+        });
+        this._dot = new St.Bin({
+            width: 8, height: 8,
+            y_align: Clutter.ActorAlign.CENTER,
+            style: 'background-color: #666666; border-radius: 4px;',
+        });
+        box.add_child(this._icon);
+        box.add_child(this._dot);
+        this.add_child(box);
+
+        this._stateItem = new PopupMenu.PopupMenuItem('Daemon: not running', { reactive: false });
+        this._tokenItem = new PopupMenu.PopupMenuItem('Token: —', { reactive: false });
+        this._menu.addMenuItem(this._stateItem);
+        this._menu.addMenuItem(this._tokenItem);
+        this._menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+        this._toggleItem = new PopupMenu.PopupMenuItem('Toggle dictation');
+        this._toggleItem.connect('activate', () => { this._ext.runToggle(); });
+        this._menu.addMenuItem(this._toggleItem);
+
+        const renewItem = new PopupMenu.PopupMenuItem('Renew login token');
+        renewItem.connect('activate', () => { this._ext.runRenew(); });
+        this._menu.addMenuItem(renewItem);
+
+        const prefsItem = new PopupMenu.PopupMenuItem('Preferences…');
+        prefsItem.connect('activate', () => { this._ext.openPrefs(); });
+        this._menu.addMenuItem(prefsItem);
+
+        this._menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const restartItem = new PopupMenu.PopupMenuItem('Restart daemon');
+        restartItem.connect('activate', () => { this._ext.restartDaemon(); });
+        this._menu.addMenuItem(restartItem);
+        const logsItem = new PopupMenu.PopupMenuItem('View logs');
+        logsItem.connect('activate', () => { this._ext.viewLogs(); });
+        this._menu.addMenuItem(logsItem);
+
+        // refresh the token line each time the menu opens
+        this._menuOpenId = this.menu.connect('open-state-changed', (_menu, open) => {
+            if (open) this.refreshTokenLine();
+        });
+    }
+
+    /** daemonUp: bool, mode: 'idle' | 'recording' | 'transcribing' */
+    sync(daemonUp, mode) {
+        const colors = { idle: '#3584e4', recording: '#e5484d', transcribing: '#f5a524' };
+        const dotColor = daemonUp ? (colors[mode] ?? colors.idle) : '#666666';
+        this._dot.set_style(`background-color: ${dotColor}; border-radius: 4px;`);
+        const modeLabel = { idle: 'idle', recording: 'recording', transcribing: 'transcribing' }[mode] ?? mode;
+        this._stateItem.label.text = daemonUp
+            ? `Daemon: running (${modeLabel})`
+            : 'Daemon: not running';
+        this._icon.opacity = daemonUp ? 255 : 130;
+    }
+
+    refreshTokenLine() {
+        const proxy = this._ext._proxy;
+        if (!this._ext._proxyReady || !proxy) {
+            this._tokenItem.label.text = 'Token: (daemon not running)';
+            return;
+        }
+        proxy.TokenInfoRemote().then((res) => {
+            const info = String(res?.[0] ?? 'none');
+            if (info === 'none') { this._tokenItem.label.text = 'Token: none — run login'; return; }
+            const [state, expiry, email = ''] = info.split(' ');
+            const when = Number.isFinite(Date.parse(expiry))
+                ? new Date(expiry).toLocaleString()
+                : 'unknown expiry';
+            this._tokenItem.label.text = `Token: ${state}, expires ${when}${email ? ` (${email})` : ''}`;
+        }).catch((e) => {
+            this._tokenItem.label.text = `Token: unavailable (${e.message ?? e})`;
+        });
+    }
+
+    destroy() {
+        if (this._menuOpenId) { try { this.menu.disconnect(this._menuOpenId); } catch (e) {} }
+        this._menuOpenId = null;
+        super.destroy();
+    }
+}
+
 export default class WisprCleanroomExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._busy = false;   // a toggle call is in flight
         this._proxy = null;
         this._proxyReady = false;
+        this._mode = 'idle';      // last known daemon mode (for the indicator)
+        this._daemonUp = false;   // name watched on the bus
 
         this._watchId = Gio.bus_watch_name(
             Gio.BusType.SESSION,
@@ -90,6 +194,7 @@ export default class WisprCleanroomExtension extends Extension {
             this._onHotkey.bind(this));
 
         this._initPill();
+        this._initIndicator();
 
         this._log('enabled');
     }
@@ -109,6 +214,7 @@ export default class WisprCleanroomExtension extends Extension {
         this._proxyReady = false;
         this._busy = false;
         this._destroyPill();
+        this._destroyIndicator();
         this._settings = null;
         this._log('disabled');
     }
@@ -118,6 +224,8 @@ export default class WisprCleanroomExtension extends Extension {
     }
 
     _onNameAppeared(conn, name, owner) {
+        this._daemonUp = true;
+        this._refreshIndicator();
         try {
             this._proxy = new ProxyWrapper(Gio.BusType.SESSION, BUS_NAME, OBJECT_PATH,
                 (proxy, err) => {
@@ -155,6 +263,7 @@ export default class WisprCleanroomExtension extends Extension {
 
     _onNameVanished() {
         this._proxyReady = false;
+        this._daemonUp = false;
         if (this._proxy) {
             for (const id of this._signalIds ?? [])
                 try { this._proxy.disconnectSignal(id); } catch (e) {}
@@ -163,6 +272,8 @@ export default class WisprCleanroomExtension extends Extension {
         }
         // daemon gone: make sure a stale pill doesn't linger on screen
         this._pillSetState('idle');
+        this._mode = 'idle';
+        this._refreshIndicator();
         this._log('daemon left the bus');
     }
 
@@ -202,6 +313,105 @@ export default class WisprCleanroomExtension extends Extension {
         }
         if (status === 'transcribing')
             this._log('daemon still transcribing — press ignored');
+    }
+
+    // ------------------------------------------------------------------
+    // Panel indicator + menu (M7 GUI surface)
+    // ------------------------------------------------------------------
+
+    _initIndicator() {
+        this._indicator = new WisprIndicator(this);
+        Main.panel.addToStatusArea('wispr-cleanroom', this._indicator, 0, 'right');
+        this._refreshIndicator();
+    }
+
+    _destroyIndicator() {
+        if (this._indicator) {
+            try { this._indicator.destroy(); } catch (e) {}
+            this._indicator = null;
+        }
+    }
+
+    /** Push current daemon/mode state into the indicator. */
+    _refreshIndicator() {
+        try { this._indicator?.sync(this._daemonUp, this._mode); } catch (e) {}
+    }
+
+    // ------------------------------------------------------------------
+    // Indicator actions (M7) — thin wrappers usable from the menu
+    // ------------------------------------------------------------------
+
+    runToggle() {
+        this._onHotkey().catch((e) => this._log(`toggle failed: ${e.message ?? e}`));
+    }
+
+    runRenew() {
+        if (!this._proxyReady || !this._proxy) {
+            this._notify('Wispr dictation', 'daemon not running — cannot renew token');
+            return;
+        }
+        this._proxy.RenewTokenRemote().then((res) => {
+            const r = String(res?.[0] ?? 'failed: unknown');
+            const human = r === 'renewed' ? 'login token renewed'
+                : r === 'not-needed' ? 'token still fresh — renewal not needed'
+                : `renewal failed: ${r.replace(/^failed:\s*/, '')}`;
+            this._notify('Wispr dictation', human);
+        }).catch((e) => {
+            this._notify('Wispr dictation', `renewal failed: ${e.message ?? e}`);
+        });
+    }
+
+    openPrefs() {
+        try {
+            // GNOME 45+: shell-owned helper builds the proper prefs context
+            Main.extensionManager.openExtensionPreferences(this.uuid);
+        } catch (e) {
+            // older fallback: spawn the app (harmless double-safety)
+            try {
+                Gio.Subprocess.new(['gnome-extensions-app'], Gio.SubprocessFlags.NONE);
+            } catch (e2) {
+                this._notify('Wispr dictation', 'open Preferences from the Extensions app');
+            }
+        }
+    }
+
+    restartDaemon() {
+        try {
+            const sub = Gio.Subprocess.new(
+                ['systemctl', '--user', 'restart', 'wispr-cleanroom.service'],
+                Gio.SubprocessFlags.NONE);
+            sub.wait_async(null, (s, r) => {
+                try {
+                    const ok = s.wait_finish(r);
+                    this._notify('Wispr dictation', ok && !s.get_if_signaled()
+                        ? 'daemon restarted'
+                        : 'restart failed — is the systemd unit installed? (scripts/install-desktop.sh)');
+                } catch (e) {
+                    this._notify('Wispr dictation', `restart failed: ${e.message}`);
+                }
+            });
+        } catch (e) {
+            this._notify('Wispr dictation',
+                `restart failed: ${e.message} — manual: systemctl --user restart wispr-cleanroom`);
+        }
+    }
+
+    viewLogs() {
+        // open a terminal window tailing the daemon journal
+        const candidates = [
+            ['gnome-terminal', '--', 'bash', '-lc',
+                'journalctl --user -u wispr-cleanroom -f 2>&1 | less +F'],
+            ['x-terminal-emulator', '-e',
+                'bash -lc "journalctl --user -u wispr-cleanroom -f 2>&1 | less +F"'],
+        ];
+        for (const argv of candidates) {
+            try {
+                Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
+                return;
+            } catch (e) { /* try the next terminal */ }
+        }
+        this._notify('Wispr dictation',
+            'no terminal found — run: journalctl --user -u wispr-cleanroom -f');
     }
 
     // ------------------------------------------------------------------
@@ -391,6 +601,8 @@ export default class WisprCleanroomExtension extends Extension {
     }
 
     _onStateChanged(state) {
+        this._mode = String(state);
+        this._refreshIndicator();
         this._pillSetState(state);
     }
 

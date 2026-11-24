@@ -5,6 +5,8 @@
 
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
 import { ExtensionPreferences } from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -96,6 +98,84 @@ export default class WisprCleanroomPreferences extends ExtensionPreferences {
         });
         pillGroup.add(posRow);
         page.add(pillGroup);
+
+        // --- diagnostics (M7): daemon/token status via the session bus ---
+        const diagGroup = new Adw.PreferencesGroup({
+            title: 'Diagnostics',
+            description: 'Live status from the wispr-cleanroom daemon over the session bus.',
+        });
+        const statusRow = new Adw.ActionRow({ title: 'Daemon' });
+        const statusValue = new Gtk.Label({ label: 'checking…', valign: Gtk.Align.CENTER });
+        statusRow.add_suffix(statusValue);
+        diagGroup.add(statusRow);
+
+        const tokenRow = new Adw.ActionRow({ title: 'Login token' });
+        const tokenValue = new Gtk.Label({ label: 'checking…', valign: Gtk.Align.CENTER });
+        tokenRow.add_suffix(tokenValue);
+        const renewBtn = new Gtk.Button({ label: 'Renew now', valign: Gtk.Align.CENTER });
+        tokenRow.add_suffix(renewBtn);
+        diagGroup.add(tokenRow);
+
+        renewBtn.connect('clicked', () => {
+            renewBtn.sensitive = false;
+            const p = this._diagCall('RenewToken', 's');
+            p.then((r) => {
+                tokenValue.label = r === 'renewed' ? 'renewed ✓'
+                    : r === 'not-needed' ? 'still fresh — no renewal needed'
+                    : r.startsWith('failed') ? r : r;
+                refresh();
+            }).catch((e) => { tokenValue.label = String(e.message ?? e); })
+              .finally(() => { renewBtn.sensitive = true; });
+        });
+
+        // session-bus helper: call a daemon method via gdbus (prefs process
+        // has no GDBusProxy convenience here; gdbus is always present on GNOME)
+        this._diagCall = (method, retType) => new Promise((resolve, reject) => {
+            const proc = Gio.Subprocess.new(
+                ['gdbus', 'call', '--session', '--dest', 'dev.bravix.WisprCleanroom',
+                 '--object-path', '/dev/bravix/WisprCleanroom',
+                 '--method', `dev.bravix.WisprCleanroom.${method}`],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+            proc.communicate_utf8_async(null, null, (p2, res) => {
+                try {
+                    const [ok, stdout, stderr] = p2.communicate_utf8_finish(res);
+                    if (!ok) return reject(new Error(stderr?.trim() || 'gdbus failed'));
+                    if (retType === 's') {
+                        const m = /\('(.*)'\)/s.exec(stdout);
+                        resolve(m ? m[1] : stdout.trim());
+                    } else {
+                        resolve(stdout.trim());
+                    }
+                } catch (e) { reject(e); }
+            });
+        });
+
+        let diagTimer = null;
+        const refresh = () => {
+            this._diagCall('TokenInfo', 's').then((info) => {
+                const parts = info.split(' ');
+                const state = parts[0] ?? 'none';
+                const expiry = parts[1] ?? '';
+                const email = parts.slice(2).join(' ');
+                const when = Number.isFinite(Date.parse(expiry))
+                    ? new Date(expiry).toLocaleDateString() : 'unknown expiry';
+                statusValue.label = 'running ✓';
+                tokenValue.label = info === 'none'
+                    ? 'none — run `node src/cli.js login`'
+                    : `${state}, expires ${when}${email ? ` · ${email}` : ''}`;
+            }).catch(() => {
+                statusValue.label = 'not running ✗';
+                tokenValue.label = '—';
+            });
+        };
+        refresh();
+        diagTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => { refresh(); return GLib.SOURCE_CONTINUE; });
+        window.connect('close-request', () => {
+            if (diagTimer) { GLib.source_remove(diagTimer); diagTimer = null; }
+            return false;
+        });
+        diagGroup.description = 'Refreshes every 10 s while this window is open.';
+        page.add(diagGroup);
 
         window.add(page);
     }

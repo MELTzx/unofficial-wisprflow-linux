@@ -327,10 +327,31 @@ async function runDaemonWayland({ cfg, cfgPath, sel, log, sourceOverride, status
       inject: async (text) => ({ backend: "gnome-extension", chars: text.length }),
       shutdown: async () => {},
     },
-    onError: (e) => { try { svc.iface?.Fail(String(e.message || e)); } catch {} },
-    onStateChange: (s) => { try { svc.iface?.emitState(s); } catch {} },
-    onLevel: (v) => { try { svc.iface?.emitLevel(v); } catch {} },
+    onError: (e) => { try { svc?.iface?.Fail(String(e.message || e)); } catch {} },
+    onStateChange: (s) => { try { svc?.iface?.emitState(s); } catch {} },
+    onLevel: (v) => { try { svc?.iface?.emitLevel(v); } catch {} },
   });
+  // M7 GUI surface: token diagnostics + manual renew, exposed to the D-Bus
+  // interface via the daemonApi. Returns status strings only — never token
+  // material ("ok|critical|expired <iso-expiry> <email>" / "none" /
+  // "renewed"|"not-needed"|"failed: …").
+  d.tokenInfo = () => {
+    const t = auth.loadToken();
+    if (!t?.access_token) return "none";
+    const exp = auth.jwtExpiresAt(t.access_token);
+    const email = t.email ?? "";
+    if (exp === null) return `ok unknown ${email}`.trim();
+    const days = (exp - Date.now()) / 86400000;
+    const state = days <= 0 ? "expired" : days < 1 ? "critical" : "ok";
+    return `${state} ${new Date(exp).toISOString()} ${email}`.trim();
+  };
+  d.renewToken = async () => {
+    const t = auth.loadToken();
+    const exp = t?.access_token ? auth.jwtExpiresAt(t.access_token) : null;
+    if (exp !== null && exp - Date.now() >= auth.REFRESH_MARGIN_MS) return "not-needed";
+    const nt = await auth.silentRenew(log);
+    return nt ? "renewed" : "failed: server refused silent renewal — use `node src/cli.js login`";
+  };
 
   const svc = await startDbusService({
     daemonApi: d,

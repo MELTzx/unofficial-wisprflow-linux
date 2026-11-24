@@ -38,14 +38,57 @@ function fakeDaemon() {
 
 test("interface member registration (dbus-next configureMembers)", () => {
   const proto = WisprCleanroomInterface.prototype;
-  assert.deepStrictEqual(Object.keys(proto.$methods), ["ToggleDictation"]);
+  assert.deepStrictEqual(Object.keys(proto.$methods), ["ToggleDictation", "RenewToken", "TokenInfo"]);
   assert.deepStrictEqual(Object.keys(proto.$properties), ["Status"]);
   assert.deepStrictEqual(Object.keys(proto.$signals), ["Fail", "StateChanged", "Level"]);
   assert.strictEqual(proto.$methods.ToggleDictation.outSignature, "ss");
+  assert.strictEqual(proto.$methods.RenewToken.outSignature, "s");
+  assert.strictEqual(proto.$methods.TokenInfo.outSignature, "s");
   assert.strictEqual(proto.$properties.Status.access, "read");
   assert.strictEqual(proto.$signals.Fail.signature, "s");
   assert.strictEqual(proto.$signals.StateChanged.signature, "s");
   assert.strictEqual(proto.$signals.Level.signature, "d");
+});
+
+// ---------- M7: RenewToken / TokenInfo ----------
+
+test("RenewToken returns the daemon's status string", async () => {
+  let calls = 0;
+  const d = fakeDaemon();
+  d.renewToken = async () => { calls++; return "renewed"; };
+  const iface = new WisprCleanroomInterface(d);
+  assert.strictEqual(await iface.RenewToken(), "renewed");
+  assert.strictEqual(calls, 1);
+});
+
+test("RenewToken reports not-needed / failed verbatim", async () => {
+  const d = fakeDaemon();
+  d.renewToken = async () => "not-needed";
+  const iface = new WisprCleanroomInterface(d);
+  assert.strictEqual(await iface.RenewToken(), "not-needed");
+  d.renewToken = async () => "failed: server refused";
+  assert.strictEqual(await iface.RenewToken(), "failed: server refused");
+});
+
+test("RenewToken errors map to BUSNAME.Error DBusError", async () => {
+  const d = fakeDaemon();
+  d.renewToken = async () => { throw new Error("boom"); };
+  const iface = new WisprCleanroomInterface(d);
+  await assert.rejects(() => iface.RenewToken(), (e) => {
+    assert.strictEqual(e.type, `${BUS_NAME}.Error`);
+    assert.match(e.message, /boom/);
+    return true;
+  });
+});
+
+test("TokenInfo returns metadata without token material", () => {
+  const d = fakeDaemon();
+  d.tokenInfo = () => "ok 2026-11-29T04:54:05.000Z angap92@gmail.com";
+  const iface = new WisprCleanroomInterface(d);
+  assert.strictEqual(iface.TokenInfo(), "ok 2026-11-29T04:54:05.000Z angap92@gmail.com");
+  // missing support on the daemon side -> clean DBusError, not a crash
+  const iface2 = new WisprCleanroomInterface(fakeDaemon());
+  assert.throws(() => iface2.TokenInfo(), (e) => e.type === `${BUS_NAME}.Error`);
 });
 
 test("ToggleDictation maps idle->recording, recording->done+text", async () => {
@@ -305,4 +348,39 @@ test("integration: second daemon on the same bus is rejected", { timeout: 30000 
   });
   first = await mk();
   await assert.rejects(() => mk(), /already owns|EXISTS|ALREADY_OWNER/i);
+});
+
+test("integration: RenewToken + TokenInfo over a private bus (gdbus)", { timeout: 30000 }, async (t) => {
+  if (!haveDbusDaemon()) { t.skip("dbus-daemon not installed"); return; }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-dbus-m7-"));
+  const busd = startBusDaemon(path.join(dir, "bus"));
+  let svc = null;
+  t.after(async () => {
+    if (svc) await Promise.race([svc.stop(), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+    busd.kill();
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  });
+  const addr = busd.addr;
+  const env = { ...process.env, DBUS_SESSION_BUS_ADDRESS: addr };
+
+  const d = fakeDaemon();
+  d.tokenInfo = () => "ok 2027-01-01T00:00:00.000Z test@example.com";
+  d.renewToken = async () => "not-needed";
+  svc = await startDbusService({ daemonApi: d, sessionFactory: () => dbus.sessionBus({ busAddress: addr }), log: () => {} });
+
+  const intro = await gdbusAsync(["introspect", "--session", "--dest", BUS_NAME,
+    "--object-path", OBJECT_PATH], env, 10000);
+  assert.strictEqual(intro.status, 0, `introspect failed: ${intro.stderr}`);
+  assert.match(intro.stdout, /RenewToken/);
+  assert.match(intro.stdout, /TokenInfo/);
+
+  const info = await gdbusAsync(["call", "--session", "--dest", BUS_NAME,
+    "--object-path", OBJECT_PATH, "--method", `${IFACE_NAME}.TokenInfo`], env, 10000);
+  assert.strictEqual(info.status, 0, `TokenInfo failed: ${info.stderr}`);
+  assert.match(info.stdout, /test@example\.com/);
+
+  const renew = await gdbusAsync(["call", "--session", "--dest", BUS_NAME,
+    "--object-path", OBJECT_PATH, "--method", `${IFACE_NAME}.RenewToken`], env, 10000);
+  assert.strictEqual(renew.status, 0, `RenewToken failed: ${renew.stderr}`);
+  assert.match(renew.stdout, /\('not-needed',?\)/);
 });

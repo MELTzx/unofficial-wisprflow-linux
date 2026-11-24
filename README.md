@@ -360,6 +360,47 @@ re-syncs on the name appearing (existing M3 behavior).
 Tests: `test/auth-renew.test.js` (10, mocked network), 
 `test/dbus-reconnect.test.js` (1, real private bus killed & restarted).
 
+## M7 — GUI control surface (panel indicator + prefs diagnostics)
+
+No terminal needed for day-to-day operation.
+
+**Panel indicator** (top bar, right side): a mic icon with a status dot —
+gray = daemon not running, blue = idle, red = recording, amber =
+transcribing. Click for the menu:
+
+- Daemon state line (live, from the D-Bus name watch + `StateChanged`)
+- Token line (fetched each time the menu opens: state, expiry date, account)
+- **Toggle dictation** — same as the hotkey
+- **Renew login token** — fires the M6 silent renewal from the GUI; result
+  comes back as a notification (`renewed` / `still fresh` / `failed: …`)
+- **Preferences…** — opens the extension prefs (below)
+- **Restart daemon** — `systemctl --user restart wispr-cleanroom` (notifies
+  on success/failure; unit must be installed via `scripts/install-desktop.sh`)
+- **View logs** — opens a terminal on `journalctl --user -u wispr-cleanroom -f`
+
+**Preferences diagnostics** (Extensions → Wispr Cleanroom Dictation → ⚙️):
+live Daemon row (running / not running, refreshes every 10 s while open) and
+a Login-token row showing state + expiry + account, with a **Renew now**
+button wired to the same daemon path as the menu item. Existing rows:
+hotkey chooser (press a combo to rebind, Backspace to clear) and pill
+show/position.
+
+**D-Bus surface additions** (M7): `RenewToken() -> (s)` returns
+`renewed` | `not-needed` | `failed: <reason>`; `TokenInfo() -> (s)` returns
+`ok|critical|expired <iso-expiry> <email>` or `none` — metadata only, never
+token material. Old clients keep working; the daemon also exposes both to
+`gdbus call` directly, e.g.:
+
+```
+gdbus call --session --dest dev.bravix.WisprCleanroom \
+  --object-path /dev/bravix/WisprCleanroom \
+  --method dev.bravix.WisprCleanroom.TokenInfo
+```
+
+Tests: interface members + mock-bus behavior + private-bus gdbus integration
+(`test/dbus.test.js`), ESM parse for the extended extension/prefs
+(`test/extension.test.js`).
+
 ## M5 — Recording pill
 
 While recording, the GNOME Shell extension shows a small always-on-top pill

@@ -39,7 +39,7 @@ const IFACE_NAME = "dev.bravix.WisprCleanroom";
 class WisprCleanroomInterface extends dbus.interface.Interface {
   constructor(daemonApi, { log = () => {}, onFatal = null } = {}) {
     super(IFACE_NAME);
-    this._daemon = daemonApi; // { toggle, state, shutdown }
+    this._daemon = daemonApi; // { toggle, state, shutdown, tokenInfo?, renewToken? }
     this._log = log;
     this._onFatal = onFatal; // (err) => void — relogin/fatal hook
   }
@@ -57,6 +57,33 @@ class WisprCleanroomInterface extends dbus.interface.Interface {
       );
     }
     return [r.status, r.text ?? ""];
+  }
+
+  /**
+   * M7 GUI: trigger a silent token renewal (M6 path). Returns a status
+   * string for the prefs UI: "renewed" | "not-needed" | "failed: <reason>".
+   * Never returns or logs token material.
+   */
+  async RenewToken() {
+    if (typeof this._daemon.renewToken !== "function")
+      throw new dbus.DBusError(`${BUS_NAME}.Error`, "daemon does not support token renewal");
+    try {
+      // single-value outSignature: return the string, not an array
+      return String(await this._daemon.renewToken());
+    } catch (e) {
+      throw new dbus.DBusError(`${BUS_NAME}.Error`, String(e?.message || e));
+    }
+  }
+
+  /**
+   * M7 GUI: token metadata for the diagnostics row. Returns
+   * "ok <iso-expiry> <email-or-empty>" or "none". Expiry/timestamps only —
+   * never token material.
+   */
+  TokenInfo() {
+    if (typeof this._daemon.tokenInfo !== "function")
+      throw new dbus.DBusError(`${BUS_NAME}.Error`, "daemon does not report token info");
+    return String(this._daemon.tokenInfo());
   }
 
   /** signal: non-fatal utterance errors (extension surfaces them) */
@@ -111,6 +138,8 @@ class WisprCleanroomInterface extends dbus.interface.Interface {
 WisprCleanroomInterface.configureMembers({
   methods: {
     ToggleDictation: { inSignature: "", outSignature: "ss" },
+    RenewToken: { inSignature: "", outSignature: "s" },
+    TokenInfo: { inSignature: "", outSignature: "s" },
   },
   properties: {
     Status: { signature: "s", access: "read" },
