@@ -227,6 +227,12 @@ test("integration: hotkey grab fires on XTEST-synthesized chord; typing round-tr
 
   // in-process modules (inject/x11helper) must dial the same display
   process.env.DISPLAY = xvfb.display;
+  // pin the session type: selectBackend lets XDG_SESSION_TYPE=wayland win
+  // over DISPLAY, so an inherited Wayland login session would route inject()
+  // to wtype/ydotool (and fail on GNOME, which lacks the wtype protocol).
+  // The X11 test must own its whole environment.
+  process.env.XDG_SESSION_TYPE = "x11";
+  delete process.env.WAYLAND_DISPLAY;
   const injectMod = require("../src/inject");
 
   // ORDER MATTERS: the receiver takes an ACTIVE keyboard grab (XGrabKeyboard),
