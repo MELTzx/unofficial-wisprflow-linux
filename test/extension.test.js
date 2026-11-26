@@ -130,11 +130,17 @@ test("prefs.js parses as ESM and wires the shortcut chooser", () => {
     assert.strictEqual(r.status, 0, `ESM parse failed: ${r.stderr}`);
   } finally { try { fs.unlinkSync(tmp); } catch {} }
   assert.match(src, /ExtensionPreferences/);
-  // GNOME 45+ hosts prefs in a standalone GJS process whose resource bundle
-  // contains ONLY extensionPreferences.js — importing ExtensionPreferences
-  // from extension.js there throws ImportError: resource does not exist.
-  assert.match(src, /from 'resource:\/\/\/org\/gnome\/shell\/extensions\/extensionPreferences\.js'/);
+  // Canonical GNOME 45+ prefs import, verified against upstream:
+  // - the standalone Extensions service gresource mounts exactly
+  //   /org/gnome/Shell/Extensions/js/extensions/prefs.js
+  //   (js/dbusServices/org.gnome.Shell.Extensions.src.gresource.xml);
+  // - every official extension in gnome-shell-extensions (45.0..main)
+  //   imports ExtensionPreferences from that same resource URI.
+  // Anything else (lowercase /org/gnome/shell/..., extensions/extension.js,
+  // extensionPreferences.js) throws ImportError: resource does not exist.
+  assert.match(src, /from 'resource:\/\/\/org\/gnome\/Shell\/Extensions\/js\/extensions\/prefs\.js'/);
   assert.doesNotMatch(src, /extensions\/extension\.js/);
+  assert.doesNotMatch(src, /extensionPreferences\.js/);
   assert.match(src, /set_strv\('toggle-dictation'/);
   assert.match(src, /EventControllerKey/);
   // M5 pill preferences
