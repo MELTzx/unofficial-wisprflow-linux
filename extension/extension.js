@@ -107,32 +107,32 @@ class WisprIndicator extends PanelMenu.Button {
 
         this._stateItem = new PopupMenu.PopupMenuItem('Daemon: not running', { reactive: false });
         this._tokenItem = new PopupMenu.PopupMenuItem('Token: —', { reactive: false });
-        this._menu.addMenuItem(this._stateItem);
-        this._menu.addMenuItem(this._tokenItem);
-        this._menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addMenuItem(this._stateItem);
+        this.menu.addMenuItem(this._tokenItem);
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._toggleItem = new PopupMenu.PopupMenuItem('Toggle dictation');
         this._toggleItem.connect('activate', () => { this._ext.runToggle(); });
-        this._menu.addMenuItem(this._toggleItem);
+        this.menu.addMenuItem(this._toggleItem);
 
         const renewItem = new PopupMenu.PopupMenuItem('Renew login token');
         renewItem.connect('activate', () => { this._ext.runRenew(); });
-        this._menu.addMenuItem(renewItem);
+        this.menu.addMenuItem(renewItem);
 
         const prefsItem = new PopupMenu.PopupMenuItem('Preferences…');
         prefsItem.connect('activate', () => { this._ext.openPrefs(); });
-        this._menu.addMenuItem(prefsItem);
+        this.menu.addMenuItem(prefsItem);
 
-        this._menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         const restartItem = new PopupMenu.PopupMenuItem('Restart daemon');
         restartItem.connect('activate', () => { this._ext.restartDaemon(); });
-        this._menu.addMenuItem(restartItem);
+        this.menu.addMenuItem(restartItem);
         const logsItem = new PopupMenu.PopupMenuItem('View logs');
         logsItem.connect('activate', () => { this._ext.viewLogs(); });
-        this._menu.addMenuItem(logsItem);
+        this.menu.addMenuItem(logsItem);
 
         // refresh the token line each time the menu opens
-        this._menuOpenId = this.menu.connect('open-state-changed', (_menu, open) => {
+        this.menuOpenId = this.menu.connect('open-state-changed', (_menu, open) => {
             if (open) this.refreshTokenLine();
         });
     }
@@ -169,8 +169,8 @@ class WisprIndicator extends PanelMenu.Button {
     }
 
     destroy() {
-        if (this._menuOpenId) { try { this.menu.disconnect(this._menuOpenId); } catch (e) {} }
-        this._menuOpenId = null;
+        if (this.menuOpenId) { try { this.menu.disconnect(this.menuOpenId); } catch (e) {} }
+        this.menuOpenId = null;
         super.destroy();
     }
 }
@@ -232,8 +232,26 @@ export default class WisprCleanroomExtension extends Extension {
         this._daemonUp = true;
         this._refreshIndicator();
         try {
-            this._proxy = new ProxyWrapper(Gio.BusType.SESSION, BUS_NAME, OBJECT_PATH,
-                (proxy, err) => {
+            // bus-type constructor overload fails on some GJS builds with
+            // 'Wrong type number; object GDBusConnection expected' — obtain
+            // the session connection and pass it explicitly (cross-version safe)
+            Gio.DBus.get(Gio.BusType.SESSION, null, (conn, cerr) => {
+                if (cerr) {
+                    this._log(`session bus connection failed: ${cerr.message}`);
+                    return;
+                }
+                this._makeProxy(conn);
+            });
+        } catch (e) {
+            this._log(`proxy construction failed: ${e.message}`);
+            return;
+        }
+        this._log(`daemon appeared on the bus (owner ${owner})`);
+    }
+
+    _makeProxy(conn) {
+        try {
+            this._proxy = new ProxyWrapper(conn, BUS_NAME, OBJECT_PATH, (proxy, err) => {
                     if (err) {
                         this._log(`proxy error: ${err.message}`);
                         return;
@@ -261,9 +279,7 @@ export default class WisprCleanroomExtension extends Extension {
                 });
         } catch (e) {
             this._log(`proxy construction failed: ${e.message}`);
-            return;
         }
-        this._log(`daemon appeared on the bus (owner ${owner})`);
     }
 
     _onNameVanished() {
