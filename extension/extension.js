@@ -38,7 +38,8 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const BUS_NAME = 'dev.bravix.WisprCleanroom';
 const OBJECT_PATH = '/dev/bravix/WisprCleanroom';
-const CLIPBOARD_RESTORE_MS = 150;
+const CLIPBOARD_RESTORE_MS = 400;
+const PASTE_DELAY_MS = 120; // let set_text land before Ctrl+V
 
 // recording pill geometry
 const PILL_W = 180;
@@ -780,10 +781,18 @@ export default class WisprCleanroomExtension extends Extension {
             clipboard.get_text(St.ClipboardType.CLIPBOARD, (cb, saved) => {
                 this._savedClip = saved ?? '';
                 clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
-                this._synthesizeCtrlV();
-                // restore AFTER the paste event has been delivered
-                GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLIPBOARD_RESTORE_MS, () => {
-                    clipboard.set_text(St.ClipboardType.CLIPBOARD, this._savedClip ?? '');
+                // set_text is asynchronous — give it a beat to propagate to
+                // the clipboard manager BEFORE synthesizing the paste,
+                // otherwise Ctrl+V reads the OLD clipboard content (Melvin
+                // saw the stale '2442' pid pasted instead of the transcript).
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, PASTE_DELAY_MS, () => {
+                    this._synthesizeCtrlV();
+                    // restore AFTER the paste event has been delivered AND
+                    // the app has read the clipboard.
+                    GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLIPBOARD_RESTORE_MS, () => {
+                        clipboard.set_text(St.ClipboardType.CLIPBOARD, this._savedClip ?? '');
+                        return GLib.SOURCE_REMOVE;
+                    });
                     return GLib.SOURCE_REMOVE;
                 });
             });
