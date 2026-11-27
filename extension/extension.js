@@ -156,7 +156,13 @@ class WisprIndicator extends PanelMenu.Button {
             return;
         }
         proxy.TokenInfoRemote().then((res) => {
-            const info = String(res?.[0] ?? 'none');
+            // GJS may deliver the 's' out-arg as a plain string or wrapped
+            // GLib.Variant — normalize before parsing
+            const raw = res?.[0];
+            const info = typeof raw === 'string' ? raw
+                : typeof raw?.unpack === 'function' ? String(raw.unpack())
+                : typeof raw?.deepUnpack === 'function' ? String(raw.deepUnpack())
+                : String(raw ?? 'none');
             if (info === 'none') { this._tokenItem.label.text = 'Token: none — run login'; return; }
             const [state, expiry, email = ''] = info.split(' ');
             const when = Number.isFinite(Date.parse(expiry))
