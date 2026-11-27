@@ -269,11 +269,12 @@ export default class WisprCleanroomExtension extends Extension {
                     // if the daemon is already mid-recording when we (re)connect
                     // (extension reload, daemon restart), sync the pill from Status
                     try {
-                        this._proxy.GetRemote('Status').then(res => {
-                            const mode = String(res?.[0]?.unpack?.() ?? res?.[0] ?? 'idle');
-                            if (mode === 'recording' || mode === 'transcribing')
-                                this._onStateChanged(mode);
-                        }).catch(e => this._log(`Status sync failed: ${e.message || e}`));
+                        this._proxy.Get('org.freedesktop.DBus.Properties', 'Status')
+                            .then(res => {
+                                const mode = String(res?.deepUnpack?.() ?? res?.unpack?.() ?? res ?? 'idle');
+                                if (mode === 'recording' || mode === 'transcribing')
+                                    this._onStateChanged(mode);
+                            }).catch(e => this._log(`Status sync failed: ${e.message || e}`));
                     } catch (e) { this._log(`Status sync unavailable: ${e.message || e}`); }
                 });
         } catch (e) {
@@ -310,7 +311,18 @@ export default class WisprCleanroomExtension extends Extension {
         let status = null, text = null;
         try {
             const res = await this._proxy.ToggleDictationRemote();
-            [status, text] = [String(res?.[0]), String(res?.[1] ?? '')];
+            // GJS proxies return an array of out-args; members may arrive as
+            // plain strings or wrapped GLib.Variants depending on the GJS
+            // version — normalize both shapes.
+            const unpack = (v) => {
+                if (v === null || v === undefined) return '';
+                if (typeof v === 'string') return v;
+                if (typeof v?.deepUnpack === 'function') { const u = v.deepUnpack(); return Array.isArray(u) ? String(u[0] ?? '') : String(u); }
+                if (typeof v?.unpack === 'function') return String(v.unpack());
+                return String(v);
+            };
+            [status, text] = [unpack(res?.[0]), unpack(res?.[1])];
+            this._log(`toggle reply: status=${JSON.stringify(status)} text=${JSON.stringify(text.slice(0, 40))}${text.length > 40 ? '…' : ''}`);
         } catch (err) {
             this._busy = false;
             const msg = String(err?.message || err);
@@ -325,10 +337,13 @@ export default class WisprCleanroomExtension extends Extension {
         if (status === 'recording')
             return; // recording; next press stops + transcribes
         if (status === 'done') {
-            if (text)
+            if (text) {
+                this._log('pasting transcript now');
                 this._paste(text);
-            else
+            } else {
+                this._log('done with empty text');
                 this._notify('Wispr dictation', 'no transcript returned');
+            }
             return;
         }
         if (status === 'transcribing')
