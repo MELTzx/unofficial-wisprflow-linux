@@ -327,7 +327,24 @@ export default class WisprCleanroomExtension extends Extension {
                 if (typeof v?.unpack === 'function') return String(v.unpack());
                 return String(v);
             };
-            [status, text] = [unpack(res?.[0]), unpack(res?.[1])];
+            // GJS reply shapes seen in the wild: plain array of out-args,
+            // a wrapped GLib.Variant tuple (res[0] undefined on Variants —
+            // the exact 'empty reply' Melvin hit), or spread single-arg.
+            // Normalize the CONTAINER first, then the members.
+            const deref = (r) => {
+                if (r === null || r === undefined) return r;
+                if (Array.isArray(r)) return r;
+                if (typeof r?.deepUnpack === 'function') { const u = r.deepUnpack(); return Array.isArray(u) ? u : [u]; }
+                if (typeof r?.unpack === 'function') { const u = r.unpack(); return Array.isArray(u) ? u : [u]; }
+                return [r];
+            };
+            try {
+                this._log(`toggle raw reply: ${JSON.stringify(res)} (type ${typeof res}, len ${res?.length ?? 'n/a'})`);
+            } catch (e) {}
+            const tuple = deref(res);
+            let a0 = tuple?.[0], a1 = tuple?.[1];
+            if (Array.isArray(tuple) && tuple.length === 1 && Array.isArray(tuple[0])) { [a0, a1] = tuple[0]; }
+            [status, text] = [unpack(a0), unpack(a1)];
             this._log(`toggle reply: status=${JSON.stringify(status)} text=${JSON.stringify(text.slice(0, 40))}${text.length > 40 ? '…' : ''}`);
         } catch (err) {
             this._busy = false;
