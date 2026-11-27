@@ -231,20 +231,19 @@ export default class WisprCleanroomExtension extends Extension {
     _onNameAppeared(conn, name, owner) {
         this._daemonUp = true;
         this._refreshIndicator();
+        // the name-watcher hands us the session GDBusConnection as the first
+        // callback argument — pass it straight to the proxy builder. (Round 3
+        // called Gio.DBus.get(), which does not exist in GJS — g_bus_get is
+        // Gio.bus_get with a (source, res)/get_finish callback shape — so the
+        // proxy was never built and every hotkey press said 'daemon not
+        // running' even with the daemon healthy on the bus.)
         try {
-            // bus-type constructor overload fails on some GJS builds with
-            // 'Wrong type number; object GDBusConnection expected' — obtain
-            // the session connection and pass it explicitly (cross-version safe)
-            Gio.DBus.get(Gio.BusType.SESSION, null, (conn, cerr) => {
-                if (cerr) {
-                    this._log(`session bus connection failed: ${cerr.message}`);
-                    return;
-                }
-                this._makeProxy(conn);
-            });
+            this._makeProxy(conn);
         } catch (e) {
-            this._log(`proxy construction failed: ${e.message}`);
-            return;
+            this._log(`proxy construction failed: ${e.message} — retrying with bus-type overload`);
+            try { this._makeProxy(Gio.BusType.SESSION); } catch (e2) {
+                this._log(`proxy retry failed: ${e2.message}`);
+            }
         }
         this._log(`daemon appeared on the bus (owner ${owner})`);
     }
