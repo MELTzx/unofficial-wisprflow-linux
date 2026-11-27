@@ -776,6 +776,43 @@ export default class WisprCleanroomExtension extends Extension {
      *   4. ~150 ms later restore the stashed clipboard text
      */
     _paste(text) {
+        // PRIMARY: ydotool type — real key events, no clipboard involvement,
+        // identical UX to Wispr Flow (text appears at cursor, clipboard
+        // untouched). Clipboard+Ctrl+V remains the fallback path.
+        this._typeWithYdotool(text).then((ok) => {
+            if (ok) return;
+            this._log('ydotool typing unavailable — falling back to clipboard paste');
+            this._pasteViaClipboard(text);
+        }).catch((e) => {
+            this._log(`ydotool typing failed: ${e.message ?? e} — clipboard fallback`);
+            this._pasteViaClipboard(text);
+        });
+    }
+
+    /** Type text via `ydotool type` (uinput events). Resolves true if typed. */
+    _typeWithYdotool(text) {
+        return new Promise((resolve) => {
+            try {
+                const safe = String(text).replace(/[\x00\r\n]/g, ' ');
+                const sub = Gio.Subprocess.new(
+                    ['ydotool', 'type', '--', safe],
+                    Gio.SubprocessFlags.STDERR_PIPE);
+                sub.wait_check_async(null, (proc, res) => {
+                    try {
+                        const ok = proc.wait_check_finish(res);
+                        this._log(`typed ${safe.length} chars via ydotool`);
+                        resolve(ok);
+                    } catch (e) {
+                        resolve(false);
+                    }
+                });
+            } catch (e) {
+                resolve(false);
+            }
+        });
+    }
+
+    _pasteViaClipboard(text) {
         try {
             const clipboard = St.Clipboard.get_default();
             clipboard.get_text(St.ClipboardType.CLIPBOARD, (cb, saved) => {
