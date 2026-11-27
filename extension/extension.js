@@ -791,24 +791,27 @@ export default class WisprCleanroomExtension extends Extension {
 
     /** Type text via `ydotool type` (uinput events). Resolves true if typed. */
     _typeWithYdotool(text) {
-        return new Promise((resolve) => {
+        // ydotool v0.2+: 'type -- TEXT'; Ubuntu's 0.1.8: 'type TEXT' (the
+        // '--' is treated as a literal arg and nothing is typed). Try both.
+        const safe = String(text).replace(/[\x00\r\n]/g, ' ');
+        const attempt = (args) => new Promise((resolve) => {
             try {
-                const safe = String(text).replace(/[\x00\r\n]/g, ' ');
                 const sub = Gio.Subprocess.new(
-                    ['ydotool', 'type', '--', safe],
+                    ['ydotool', ...args],
                     Gio.SubprocessFlags.STDERR_PIPE);
                 sub.wait_check_async(null, (proc, res) => {
-                    try {
-                        const ok = proc.wait_check_finish(res);
-                        this._log(`typed ${safe.length} chars via ydotool`);
-                        resolve(ok);
-                    } catch (e) {
-                        resolve(false);
-                    }
+                    try { resolve(proc.wait_check_finish(res)); }
+                    catch (e) { resolve(false); }
                 });
-            } catch (e) {
-                resolve(false);
-            }
+            } catch (e) { resolve(false); }
+        });
+        return attempt(['type', '--', safe]).then((ok) => {
+            if (ok) { this._log(`typed ${safe.length} chars via ydotool (v2 syntax)`); return true; }
+            return attempt(['type', safe]).then((ok2) => {
+                if (ok2) this._log(`typed ${safe.length} chars via ydotool (0.1.8 syntax)`);
+                else this._log('ydotool type failed both syntaxes');
+                return ok2;
+            });
         });
     }
 
