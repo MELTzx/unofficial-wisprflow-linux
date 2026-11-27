@@ -155,7 +155,12 @@ class WisprIndicator extends PanelMenu.Button {
             this._tokenItem.label.text = 'Token: (daemon not running)';
             return;
         }
-        proxy.TokenInfoRemote().then((res) => {
+        new Promise((resolve, reject) => {
+            proxy.TokenInfoRemote((outArgs, err) => {
+                if (err) reject(err);
+                else resolve(outArgs);
+            });
+        }).then((res) => {
             // GJS may deliver the 's' out-arg as a plain string or wrapped
             // GLib.Variant — normalize before parsing
             const raw = res?.[0];
@@ -316,7 +321,17 @@ export default class WisprCleanroomExtension extends Extension {
         this._busy = true;
         let status = null, text = null;
         try {
-            const res = await this._proxy.ToggleDictationRemote();
+            // GJS proxy API truth: <Method>Remote(args..., CALLBACK) is the
+            // callback form; <Method>Async(args...) returns a Promise. The
+            // callback receives (outArgsArray, err) — outArgs for a (ss)
+            // method is a 2-string array. (We previously awaited *Remote,
+            // which resolves undefined — the empty-reply bug.)
+            const res = await new Promise((resolve, reject) => {
+                this._proxy.ToggleDictationRemote((outArgs, err) => {
+                    if (err) reject(err);
+                    else resolve(outArgs);
+                });
+            });
             // GJS proxies return an array of out-args; members may arrive as
             // plain strings or wrapped GLib.Variants depending on the GJS
             // version — normalize both shapes.
@@ -408,8 +423,16 @@ export default class WisprCleanroomExtension extends Extension {
             this._notify('Wispr dictation', 'daemon not running — cannot renew token');
             return;
         }
-        this._proxy.RenewTokenRemote().then((res) => {
-            const r = String(res?.[0] ?? 'failed: unknown');
+        new Promise((resolve, reject) => {
+            this._proxy.RenewTokenRemote((outArgs, err) => {
+                if (err) reject(err);
+                else resolve(outArgs);
+            });
+        }).then((res) => {
+            const raw = Array.isArray(res) ? res[0] : res;
+            const r = typeof raw === 'string' ? raw
+                : typeof raw?.unpack === 'function' ? String(raw.unpack())
+                : String(raw ?? 'failed: unknown');
             const human = r === 'renewed' ? 'login token renewed'
                 : r === 'not-needed' ? 'token still fresh — renewal not needed'
                 : `renewal failed: ${r.replace(/^failed:\s*/, '')}`;
