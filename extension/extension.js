@@ -786,6 +786,10 @@ export default class WisprCleanroomExtension extends Extension {
                 // otherwise Ctrl+V reads the OLD clipboard content (Melvin
                 // saw the stale '2442' pid pasted instead of the transcript).
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, PASTE_DELAY_MS, () => {
+                    // ground truth: what does the clipboard actually hold now?
+                    clipboard.get_text(St.ClipboardType.CLIPBOARD, (cb2, now) => {
+                        this._log(`clipboard now: ${JSON.stringify(String(now ?? '').slice(0, 60))}`);
+                    });
                     this._synthesizeCtrlV();
                     // restore AFTER the paste event has been delivered AND
                     // the app has read the clipboard.
