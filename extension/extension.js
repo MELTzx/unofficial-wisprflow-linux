@@ -25,6 +25,7 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -82,6 +83,10 @@ const ProxyWrapper = Gio.DBusProxy.makeProxyWrapper(IFACE_XML);
  * renew. Status reflects the D-Bus name presence + last StateChanged mode.
  */
 class WisprIndicator extends PanelMenu.Button {
+    static {
+        GObject.registerClass(this);
+    }
+
     constructor(ext) {
         super(0.0, 'Wispr Cleanroom', false);
         this._ext = ext;
@@ -762,11 +767,18 @@ export default class WisprCleanroomExtension extends Extension {
 
     _notify(title, body) {
         try {
-            const source = new MessageTray.Source('wispr-cleanroom', 'audio-input-microphone');
+            const source = new MessageTray.Source({
+                title: 'wispr-cleanroom',
+                iconName: 'audio-input-microphone-symbolic',
+            });
             Main.messageTray.add(source);
-            const n = new MessageTray.Notification(source, title, body);
-            n.setTransient(true);
-            source.showNotification(n);
+            const n = new MessageTray.Notification({
+                source,
+                title,
+                body,
+                isTransient: true,
+            });
+            source.addNotification(n);
         } catch (err) {
             this._log(`notification failed: ${err}`);
         }
