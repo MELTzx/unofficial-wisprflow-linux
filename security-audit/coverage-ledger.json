@@ -1,0 +1,542 @@
+[
+ {
+  "coverage_id": "extension%2Fextension.js%20%28GNOME%20Shell%20extension%29::extension%2Fextension.js%23gsettings%20values%20%2B%20hotkey%20binding::extension::ATTACK-CLASSES.md%23Misconfiguration",
+  "canonical_refs": {
+   "surface": "extension/extension.js (GNOME Shell extension)",
+   "boundary": "extension/extension.js#gsettings values + hotkey binding",
+   "subsystem": "extension",
+   "attack_class": "ATTACK-CLASSES.md#Misconfiguration"
+  },
+  "surface": "GNOME Shell extension",
+  "boundary": "Gschema-driven behavior; prefs spawns gdbus; menu actions spawn processes",
+  "subsystem": "extension",
+  "attack_class": "Misconfiguration",
+  "starting_paths": [
+   "extension/extension.js",
+   "extension/prefs.js",
+   "extension/schemas/org.gnome.shell.extensions.wisprcleanroom.gschema.xml"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Misconfiguration",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Webview and native-bridge attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "extension%2Fextension.js%23_paste%20%28clipboard%20%2B%20synthesized%20Ctrl%2BV%2C%20ydotool%20type%20fallback%20chain%29::extension%2Fextension.js%23clipboard%20set%2Frestore%20%2B%20Clutter%20event%20synthesis::extension::ATTACK-CLASSES.md%23Injection",
+  "canonical_refs": {
+   "surface": "extension/extension.js#_paste (clipboard + synthesized Ctrl+V, ydotool type fallback chain)",
+   "boundary": "extension/extension.js#clipboard set/restore + Clutter event synthesis",
+   "subsystem": "extension",
+   "attack_class": "ATTACK-CLASSES.md#Injection"
+  },
+  "surface": "Extension paste path",
+  "boundary": "Transcript \u2192 clipboard transit + synthetic key events",
+  "subsystem": "extension",
+  "attack_class": "Injection",
+  "starting_paths": [
+   "extension/extension.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Webview and native-bridge attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "package.json%20%28dependency%20resolution%29::package.json%234%20runtime%20deps%20pinned%20by%20semver%20range::supply-chain::ATTACK-CLASSES.md%23Supply-chain%20and%20dependency%20trust",
+  "canonical_refs": {
+   "surface": "package.json (dependency resolution)",
+   "boundary": "package.json#4 runtime deps pinned by semver range",
+   "subsystem": "supply-chain",
+   "attack_class": "ATTACK-CLASSES.md#Supply-chain and dependency trust"
+  },
+  "surface": "npm dependency supply chain",
+  "boundary": "Runtime deps resolved from registry at install time",
+  "subsystem": "supply-chain",
+  "attack_class": "Supply-chain and dependency trust",
+  "starting_paths": [
+   "package.json",
+   "package-lock.json"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Supply-chain and dependency trust",
+  "selected_companion_blocks": [],
+  "excluded_blocks": [
+   {
+    "block": "SUPPLY-CHAIN-AND-RELEASE.md#Core discipline",
+    "reason": "companion file not locally available this run; ordinary block covers dependency trust"
+   }
+  ],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Faudio.js%23file%3A%2Frealtime%3Afile%3A%20sources%20%2B%20src%2Fcli.js%23transcribe::src%2Fclient.js%23wavToChunks%20%28WAV%20header%20parser%29::src%20%28daemon%29::ATTACK-CLASSES.md%23Injection",
+  "canonical_refs": {
+   "surface": "src/audio.js#file:/realtime:file: sources + src/cli.js#transcribe",
+   "boundary": "src/client.js#wavToChunks (WAV header parser)",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Injection"
+  },
+  "surface": "Audio file ingestion (file: source, transcribe CLI)",
+  "boundary": "WAV/PCM parser trusts header fields",
+  "subsystem": "src (daemon)",
+  "attack_class": "Injection",
+  "starting_paths": [
+   "src/audio.js",
+   "src/client.js",
+   "src/cli.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+  "selected_companion_blocks": [
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Framing, schema, and interpretation attack classes",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Universal moves",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Validation rules"
+  ],
+  "excluded_blocks": [
+   {
+    "block": "MEMORY-SAFETY-AND-BINARY.md#Core discipline",
+    "reason": "pure-JS Buffer ops, no unsafe memory"
+   }
+  ],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fauth.js%23loadToken%20%28auth.json%29::src%2Fauth.js%23token%20JSON%20parsed%3B%200o600%20file::src%20%28daemon%29::ATTACK-CLASSES.md%23Disclosure%20of%20sensitive%20data",
+  "canonical_refs": {
+   "surface": "src/auth.js#loadToken (auth.json)",
+   "boundary": "src/auth.js#token JSON parsed; 0o600 file",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Disclosure of sensitive data"
+  },
+  "surface": "Token file ingestion",
+  "boundary": "Account tokens stored/parsed locally; metadata exposed via TokenInfo",
+  "subsystem": "src (daemon)",
+  "attack_class": "Disclosure of sensitive data",
+  "starting_paths": [
+   "src/auth.js",
+   "src/daemon.js",
+   "src/dbus.js",
+   "src/cli.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Disclosure of sensitive data",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Privileged-helper and local-file attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fclient.js%23TranscribeSession%20%28gRPC%20to%20inference.wisprflow.com%29::src%2Fdaemon.js%23res.output.plaintext%2Fcontent%20consumed::src%20%28daemon%29::ATTACK-CLASSES.md%23Injection",
+  "canonical_refs": {
+   "surface": "src/client.js#TranscribeSession (gRPC to inference.wisprflow.com)",
+   "boundary": "src/daemon.js#res.output.plaintext/content consumed",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Injection"
+  },
+  "surface": "Cloud gRPC session",
+  "boundary": "Cloud-controlled protobuf responses drive transcript injection",
+  "subsystem": "src (daemon)",
+  "attack_class": "Injection",
+  "starting_paths": [
+   "src/client.js",
+   "src/daemon.js",
+   "src/proto.js",
+   "proto/flow_api.proto"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+  "selected_companion_blocks": [
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Framing, schema, and interpretation attack classes",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#RPC identity and authorization attack classes",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Universal moves",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fclient.js%23buildMetadata%2FchannelOptions::src%2Fclient.js%23static%20headers%20%2B%20TLS%20channel%20options::src%20%28daemon%29::ATTACK-CLASSES.md%23Disclosure%20of%20sensitive%20data",
+  "canonical_refs": {
+   "surface": "src/client.js#buildMetadata/channelOptions",
+   "boundary": "src/client.js#static headers + TLS channel options",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Disclosure of sensitive data"
+  },
+  "surface": "Cloud gRPC session",
+  "boundary": "Account token + static Baseten key sent as gRPC metadata",
+  "subsystem": "src (daemon)",
+  "attack_class": "Disclosure of sensitive data",
+  "starting_paths": [
+   "src/client.js",
+   "src/auth.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Disclosure of sensitive data",
+  "selected_companion_blocks": [
+   "PROTOCOLS-RPC-AND-MESSAGING.md#RPC identity and authorization attack classes",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Core discipline",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Universal moves",
+   "PROTOCOLS-RPC-AND-MESSAGING.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fconfig.js%23loadConfig%20%28config.json%29::src%2Fconfig.js%23JSON.parse%20of%20user-writable%20file::src%20%28daemon%29::ATTACK-CLASSES.md%23Injection",
+  "canonical_refs": {
+   "surface": "src/config.js#loadConfig (config.json)",
+   "boundary": "src/config.js#JSON.parse of user-writable file",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Injection"
+  },
+  "surface": "Config file ingestion",
+  "boundary": "User-writable config parsed without schema",
+  "subsystem": "src (daemon)",
+  "attack_class": "Injection",
+  "starting_paths": [
+   "src/config.js",
+   "src/daemon.js",
+   "src/cli.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Privileged-helper and local-file attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [
+   {
+    "block": "DATA-ISOLATION-AND-LIFECYCLE.md#Core discipline",
+    "reason": "single-user local tool, no multi-tenant store"
+   }
+  ],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fdbus.js%23dev.bravix.WisprCleanroom%20%28session-bus%20service%29::src%2Fdbus.js%23Fail%2FStateChanged%2FLevel%20signals%20%28broadcast%20to%20all%20subscribers%29::src%20%28daemon%29::ATTACK-CLASSES.md%23Disclosure%20of%20sensitive%20data",
+  "canonical_refs": {
+   "surface": "src/dbus.js#dev.bravix.WisprCleanroom (session-bus service)",
+   "boundary": "src/dbus.js#Fail/StateChanged/Level signals (broadcast to all subscribers)",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Disclosure of sensitive data"
+  },
+  "surface": "Session D-Bus service",
+  "boundary": "State/level/error signals broadcast session-wide",
+  "subsystem": "src (daemon)",
+  "attack_class": "Disclosure of sensitive data",
+  "starting_paths": [
+   "src/dbus.js",
+   "src/daemon.js",
+   "src/status.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Disclosure of sensitive data",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Local IPC and exported-component attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fdbus.js%23dev.bravix.WisprCleanroom%20%28session-bus%20service%29::src%2Fdbus.js%23Relogin%2FTokenInfo%20surface%20%28token%20metadata%20%2B%20renewal%20trigger%29::src%20%28daemon%29::ATTACK-CLASSES.md%23Injection",
+  "canonical_refs": {
+   "surface": "src/dbus.js#dev.bravix.WisprCleanroom (session-bus service)",
+   "boundary": "src/dbus.js#Relogin/TokenInfo surface (token metadata + renewal trigger)",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Injection"
+  },
+  "surface": "Session D-Bus service",
+  "boundary": "Auth state surfaced and renewable over the bus",
+  "subsystem": "src (daemon)",
+  "attack_class": "Injection",
+  "starting_paths": [
+   "src/dbus.js",
+   "src/auth.js",
+   "src/daemon.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Local IPC and exported-component attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [
+   {
+    "block": "AI-AND-LLM.md#Core discipline",
+    "reason": "no model/LLM integration"
+   }
+  ],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fdbus.js%23dev.bravix.WisprCleanroom%20%28session-bus%20service%29::src%2Fdbus.js%23no%20sender%2Fpeer%20credential%20check%20on%20exported%20methods::src%20%28daemon%29::ATTACK-CLASSES.md%23Access%20control",
+  "canonical_refs": {
+   "surface": "src/dbus.js#dev.bravix.WisprCleanroom (session-bus service)",
+   "boundary": "src/dbus.js#no sender/peer credential check on exported methods",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Access control"
+  },
+  "surface": "Session D-Bus service",
+  "boundary": "Any bus process can call all exported methods",
+  "subsystem": "src (daemon)",
+  "attack_class": "Access control",
+  "starting_paths": [
+   "src/dbus.js",
+   "src/daemon.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Local IPC and exported-component attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [
+   {
+    "block": "WEB-PROTOCOL-AND-AUTH.md#Core discipline",
+    "reason": "no HTTP/web surface in this unit"
+   }
+  ],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Finject.js%23waylandType%20%28ydotool%2Fwtype%20spawn%29::src%2Finject.js%23spawn%28bin%2C%20args%29%20from%20transcript%20text::src%20%28daemon%29::ATTACK-CLASSES.md%23Command%20and%20argument%20injection",
+  "canonical_refs": {
+   "surface": "src/inject.js#waylandType (ydotool/wtype spawn)",
+   "boundary": "src/inject.js#spawn(bin, args) from transcript text",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Command and argument injection"
+  },
+  "surface": "Text injection (Wayland ydotool/wtype)",
+  "boundary": "Transcript text becomes CLI args / uinput keystrokes",
+  "subsystem": "src (daemon)",
+  "attack_class": "Command and argument injection",
+  "starting_paths": [
+   "src/inject.js",
+   "src/daemon.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Command and argument injection",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Privileged-helper and local-file attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fstatus.js%23injected%28n%2Ctext%29%20log%20%2B%20notify-send::src%2Fstatus.js%23transcript%20fragment%20in%20journal%2Fconsole::src%20%28daemon%29::ATTACK-CLASSES.md%23Disclosure%20of%20sensitive%20data",
+  "canonical_refs": {
+   "surface": "src/status.js#injected(n,text) log + notify-send",
+   "boundary": "src/status.js#transcript fragment in journal/console",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Disclosure of sensitive data"
+  },
+  "surface": "Status/notification output",
+  "boundary": "60-char transcript fragment written to journal + notifications",
+  "subsystem": "src (daemon)",
+  "attack_class": "Disclosure of sensitive data",
+  "starting_paths": [
+   "src/status.js",
+   "src/daemon.js",
+   "wispr-cleanroom.service"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Disclosure of sensitive data",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "src%2Fx11helper.js%23type%20cmd%20%28XTEST%20injection%29::src%2Fx11helper.js%23JSON-lines%20stdio%20trust%20from%20child::src%20%28daemon%29::ATTACK-CLASSES.md%23Injection",
+  "canonical_refs": {
+   "surface": "src/x11helper.js#type cmd (XTEST injection)",
+   "boundary": "src/x11helper.js#JSON-lines stdio trust from child",
+   "subsystem": "src (daemon)",
+   "attack_class": "ATTACK-CLASSES.md#Injection"
+  },
+  "surface": "Text injection (X11 XTEST)",
+  "boundary": "Daemon trusts child JSON lines; XTEST types arbitrary keys",
+  "subsystem": "src (daemon)",
+  "attack_class": "Injection",
+  "starting_paths": [
+   "src/x11helper.js",
+   "src/inject.js"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Injection",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Local IPC and exported-component attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ },
+ {
+  "coverage_id": "wispr-cleanroom.service%20%28user%20unit%29::wispr-cleanroom.service%23no%20hardening%20directives::deployment::ATTACK-CLASSES.md%23Misconfiguration",
+  "canonical_refs": {
+   "surface": "wispr-cleanroom.service (user unit)",
+   "boundary": "wispr-cleanroom.service#no hardening directives",
+   "subsystem": "deployment",
+   "attack_class": "ATTACK-CLASSES.md#Misconfiguration"
+  },
+  "surface": "systemd deployment",
+  "boundary": "Unit ships without sandboxing/hardening directives",
+  "subsystem": "deployment",
+  "attack_class": "Misconfiguration",
+  "starting_paths": [
+   "wispr-cleanroom.service",
+   "scripts/wispr-app.sh",
+   "scripts/install-desktop.sh"
+  ],
+  "ordinary_attack_class_block": "ATTACK-CLASSES.md#Misconfiguration",
+  "selected_companion_blocks": [
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Privileged-helper and local-file attack classes",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Core discipline",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Universal moves",
+   "DESKTOP-MOBILE-AND-LOCAL-IPC.md#Validation rules"
+  ],
+  "excluded_blocks": [],
+  "prior_status": "none",
+  "attempts": [],
+  "wave": 1,
+  "status": "planned",
+  "agent_id": null,
+  "reviewed_paths": [],
+  "local_checks": [],
+  "result_fingerprints": [],
+  "unresolved": []
+ }
+]
