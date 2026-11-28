@@ -88,9 +88,9 @@ cat >"$APPS_DIR/$DESKTOP_NAME" <<EOF
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Wispr Flow
+Name=Unofficial Wispr Flow
 GenericName=Voice Dictation
-Comment=Voice dictation (clean-room)
+Comment=Voice dictation (unofficial Wispr Flow client)
 Icon=$ICON_NAME
 Exec="$REPO"/scripts/wispr-app.sh
 Terminal=false

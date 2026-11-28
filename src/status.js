@@ -34,22 +34,22 @@ function makeStatus(cfg = {}, { sink = process.stdout, notifier = notifySend } =
   return {
     recording(hotkeyLabel) {
       write(`● recording… (release ${hotkeyLabel} to transcribe)`);
-      if (useNotify) notifier("Wispr dictation", "recording…");
+      if (useNotify) notifier("Wispr Flow (unofficial)", "recording…");
     },
     transcribing() {
       write("… transcribing");
-      if (useNotify) notifier("Wispr dictation", "transcribing…");
+      if (useNotify) notifier("Wispr Flow (unofficial)", "transcribing…");
     },
     injected(n, text) {
       // audit D-2: transcript prefix is off by default — journals keep
       // only the char count unless the user opts in via config.log_transcript
       const prefix = cfg.log_transcript ? `: "${truncate(text)}"` : "";
       write(`✓ injected ${n} chars${prefix}`);
-      if (useNotify) notifier("Wispr dictation", `injected ${n} chars`);
+      if (useNotify) notifier("Wispr Flow (unofficial)", `injected ${n} chars`);
     },
     error(msg) {
       write(`✗ ${msg}`);
-      if (useNotify) notifier("Wispr dictation", truncate(String(msg), 120));
+      if (useNotify) notifier("Wispr Flow (unofficial)", truncate(String(msg), 120));
     },
     info(msg) { write(msg); },
   };

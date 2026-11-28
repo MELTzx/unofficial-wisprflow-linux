@@ -1,8 +1,8 @@
 {
-  "name": "wispr-flow-cleanroom",
+  "name": "unofficial-wisprflow-linux",
   "version": "0.1.0",
   "private": true,
-  "description": "Clean-room Linux push-to-talk dictation client for the Wispr Flow cloud protocol (daemon + GNOME Shell extension)",
+  "description": "Unofficial Wispr Flow client for Linux \u2014 push-to-talk dictation anywhere (daemon + GNOME Shell extension)",
   "type": "commonjs",
   "main": "src/client.js",
   "bin": {

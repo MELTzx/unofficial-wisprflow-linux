@@ -164,8 +164,8 @@ test("install-desktop.sh renders the unit with absolute repo paths + enables it"
   assert.ok(fs.existsSync(deskPath), ".desktop not installed");
   const d = parseDesktopEntry(deskPath);
   assert.strictEqual(d.Type, "Application");
-  assert.strictEqual(d.Name, "Wispr Flow");
-  assert.strictEqual(d.Comment, "Voice dictation (clean-room)");
+  assert.strictEqual(d.Name, "Unofficial Wispr Flow");
+  assert.strictEqual(d.Comment, "Voice dictation (unofficial Wispr Flow client)");
   assert.strictEqual(d.Icon, "wispr-cleanroom", "Icon must be an icon-name, not a path");
   assert.strictEqual(d.Terminal, "false");
   // audit EXT-02: Exec now quotes the repo path (valid for paths with spaces)
