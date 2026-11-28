@@ -29,7 +29,7 @@ function basetenKey() {
   if (process.env.WISPR_BASETEN_KEY) return process.env.WISPR_BASETEN_KEY.trim();
   try {
     const c = require("./config").loadConfig();
-    if (c.basetenKey) return String(c.basetenKey).trim();
+    if (c?.cfg?.basetenKey) return String(c.cfg.basetenKey).trim();
   } catch (e) { /* config optional in library use */ }
   return "";
 }
