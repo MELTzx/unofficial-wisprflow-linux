@@ -10,7 +10,8 @@
  *   "audio": { "source": "auto" | "arecord:<device>" | "pw-cat" | "file:<path>" },
  *   "notify": true,           // notify-send in addition to console
  *   "inject_newline": false,  // append \n after transcript
- *   "max_rec_seconds": 60
+ *   "max_rec_seconds": 60,
+ *   "basetenKey": ""          // required for cloud transcription; see README
  * }
  */
 const fs = require("fs");
@@ -26,6 +27,7 @@ const DEFAULTS = Object.freeze({
   notify: true,
   inject_newline: false,
   max_rec_seconds: 60,
+  basetenKey: "",            // your own Baseten API key (never commit it)
 });
 
 function configDir() {

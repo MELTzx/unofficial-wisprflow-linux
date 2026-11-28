@@ -24,7 +24,7 @@ UNVERIFIED-BY-EXTRACTION (verify live in M1): exact poll path prefix — `reques
   - `TranscribeStream` — bidi streaming (`stream Request` returns `stream Response`)
 - Call metadata (headers), verbatim from `getRpcOptions`:
   - `authorization: Bearer <supabase_access_token>`
-  - `baseten-authorization: Api-Key REDACTED-BASETEN-KEY` (static, embedded in app; exported const `Fo`)
+  - `baseten-authorization: Api-Key <static key, redacted>` (static value embedded in the official app as exported const `Fo`; extract it from your own copy of the bundle)
   - `baseten-model-id: model-v31pl413` (`model-${RT}`)
   - `x-baseten-environment: production`
   - `disable-formatting: false|true`

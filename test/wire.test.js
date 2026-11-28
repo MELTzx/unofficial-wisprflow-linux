@@ -84,9 +84,10 @@ async function runSelftest(log = console.log) {
 
   // metadata builder
   const { buildMetadata } = client;
+  process.env.WISPR_BASETEN_KEY = "TEST_KEY_FOR_SELFTEST";
   const md = buildMetadata("TESTTOKEN");
   ok("metadata has auth", md.get("authorization")[0] === "Bearer TESTTOKEN");
-  ok("metadata baseten key", /Api-Key REDACTEDkF/.test(md.get("baseten-authorization")[0]));
+  ok("metadata baseten key", md.get("baseten-authorization")[0] === "Api-Key TEST_KEY_FOR_SELFTEST");
   ok("metadata model id", md.get("baseten-model-id")[0] === "model-v31pl413");
 
   log(fails === 0 ? "SELFTEST: all pass" : `SELFTEST: ${fails} failure(s)`);

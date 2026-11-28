@@ -21,7 +21,18 @@ const { loadRoot, PROTO_PATH } = require("./proto");
 const GRPC_HOST = process.env.WISPR_GRPC_HOST || "inference.wisprflow.com:443";
 const MODEL_ID = "v31pl413";
 const MODEL_ID_HDR = `model-${MODEL_ID}`;
-const BASETEN_API_KEY = "REDACTED-BASETEN-KEY"; // static, embedded in official app
+// The official app embeds a static Baseten API key. We do not ship
+// third-party credentials in this repository: supply your own via
+// WISPR_BASETEN_KEY or "basetenKey" in ~/.config/wispr-cleanroom/config.json
+// (see README, "Baseten key").
+function basetenKey() {
+  if (process.env.WISPR_BASETEN_KEY) return process.env.WISPR_BASETEN_KEY.trim();
+  try {
+    const c = require("./config").loadConfig();
+    if (c.basetenKey) return String(c.basetenKey).trim();
+  } catch (e) { /* config optional in library use */ }
+  return "";
+}
 const ENVIRONMENT = "production";
 const CLIENT_NAME = "Wispr Flow";
 const CLIENT_VERSION = { major: 1, minor: 6, patch: 1337 };
@@ -34,7 +45,13 @@ const CHUNK_MS = 100;      // our send cadence
 function buildMetadata(accessToken) {
   const md = new grpc.Metadata();
   md.set("authorization", `Bearer ${accessToken}`);
-  md.set("baseten-authorization", `Api-Key ${BASETEN_API_KEY}`);
+  const key = basetenKey();
+  if (!key) {
+    throw new Error(
+      "no Baseten API key: set WISPR_BASETEN_KEY or add \"basetenKey\" to " +
+      "~/.config/wispr-cleanroom/config.json (see README)");
+  }
+  md.set("baseten-authorization", `Api-Key ${key}`);
   md.set("baseten-model-id", MODEL_ID_HDR);
   md.set("x-baseten-environment", ENVIRONMENT);
   md.set("disable-formatting", "false");
