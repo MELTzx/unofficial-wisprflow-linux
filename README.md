@@ -1,9 +1,82 @@
 # wispr-flow-cleanroom
 
-Clean-room Linux terminal client + push-to-talk daemon for the Wispr Flow
-cloud dictation protocol. Built from static extraction of the genuine Windows
-bundle v1.6.1337 — no Wispr code reused. **Bravix internal; not for
-distribution.**
+A clean-room Linux client for the Wispr Flow cloud dictation protocol:
+a push-to-talk daemon plus a GNOME Shell extension with a global hotkey and a
+floating recording pill with a live waveform. Built from static analysis of the
+publicly distributed Windows bundle (v1.6.1337); **no Wispr Flow code is reused
+or redistributed** — the protocol is reimplemented from the wire contract alone.
+
+Not affiliated with, endorsed by, or supported by Wispr Flow. See
+[Legal & provenance](#legal--provenance).
+
+## Requirements
+
+- Linux with a working microphone (`arecord`)
+- Node.js >= 18
+- X11: nothing else. Wayland/GNOME: GNOME Shell 45–49, `ydotool` (or `wtype`)
+  for text injection
+- Your own Wispr Flow account, and your own copy of the Baseten static API key
+  extracted from the official bundle (see [Baseten key](#baseten-key)) — this
+  repository deliberately ships no credentials
+
+## Quick start
+
+```bash
+npm install
+node src/cli.js login          # device-code flow, prints a URL + code
+# add "basetenKey" to ~/.config/wispr-cleanroom/config.json (see below)
+node src/cli.js probe          # optional: verify mic + cloud round trip
+
+# X11:
+node src/cli.js daemon
+# Wayland/GNOME: install the extension, then run the daemon
+cd extension && ./install.sh   # then log out and back in
+gnome-extensions enable wispr-cleanroom@bravix
+node src/cli.js daemon
+```
+
+Press `Ctrl+Alt+Space`, speak, press again — your words appear at the cursor.
+
+## Baseten key
+
+The cloud endpoint authenticates with a static Baseten `Api-Key` header that the
+official desktop app embeds in its bundle. This repository does **not** publish
+that key. Extract it from your own copy of the bundle (it is the string passed
+as `baseten-authorization`), then supply it in one of two ways:
+
+```bash
+export WISPR_BASETEN_KEY="<your extracted key>"
+```
+or in `~/.config/wispr-cleanroom/config.json`:
+```json
+{ "basetenKey": "<your extracted key>" }
+```
+
+Missing key → the client fails fast with an explicit message; it never silently
+drops the header.
+
+## Security
+
+An independent security audit of this codebase was run with the
+[Cloudflare security-audit-skill](https://github.com/cloudflare/security-audit-skill)
+method (reconnaissance → hunting → adversarial validation). Report:
+[`security-audit/REPORT.md`](security-audit/REPORT.md). Findings are disclosed
+there with severity, evidence and remediation status.
+
+## Legal & provenance
+
+This is a clean-room reimplementation for interoperability and personal use. It:
+
+- contains no Wispr Flow binaries, code, or assets;
+- documents only the wire-level contract observed from the publicly distributed
+  bundle, in `protocol-spec.md` and `proto/flow_api.proto`;
+- uses your account's own credentials and your own extracted API key;
+- is provided as-is, without warranty, under the MIT license (see `LICENSE`).
+
+Running it consumes your own account's quota and may be contrary to the
+provider's terms of service. You are responsible for how you use it. If
+Wispr Flow or Baseten object to this project, the maintainers will comply with
+takedown requests.
 
 ## Status (22 Nov 2026)
 

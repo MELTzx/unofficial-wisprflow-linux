@@ -83,9 +83,9 @@ test("RenewToken errors map to BUSNAME.Error DBusError", async () => {
 
 test("TokenInfo returns metadata without token material", () => {
   const d = fakeDaemon();
-  d.tokenInfo = () => "ok 2026-11-29T04:54:05.000Z angap92@gmail.com";
+  d.tokenInfo = () => "ok 2026-11-29T04:54:05.000Z user@example.com";
   const iface = new WisprCleanroomInterface(d);
-  assert.strictEqual(iface.TokenInfo(), "ok 2026-11-29T04:54:05.000Z angap92@gmail.com");
+  assert.strictEqual(iface.TokenInfo(), "ok 2026-11-29T04:54:05.000Z user@example.com");
   // missing support on the daemon side -> clean DBusError, not a crash
   const iface2 = new WisprCleanroomInterface(fakeDaemon());
   assert.throws(() => iface2.TokenInfo(), (e) => e.type === `${BUS_NAME}.Error`);
