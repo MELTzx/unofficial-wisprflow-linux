@@ -51,6 +51,14 @@ function buildMetadata(accessToken) {
       "no Baseten API key: set WISPR_BASETEN_KEY or add \"basetenKey\" to " +
       "~/.config/wispr-cleanroom/config.json (see README)");
   }
+  // audit C2: never send credentials to a non-default host — the env
+  // override stays useful for testing routes but must not leak the key.
+  const defaultHost = "inference.wisprflow.com:443";
+  if (process.env.WISPR_GRPC_HOST && GRPC_HOST !== defaultHost) {
+    throw new Error(
+      `refusing to send credentials to override host ${GRPC_HOST} ` +
+      "(unset WISPR_GRPC_HOST to use the default route)");
+  }
   md.set("baseten-authorization", `Api-Key ${key}`);
   md.set("baseten-model-id", MODEL_ID_HDR);
   md.set("x-baseten-environment", ENVIRONMENT);
@@ -100,6 +108,7 @@ class TranscribeSession {
     this.stream.on("error", (e) => this._error(e));
     this._opened = new Promise((res, rej) => { this._openedRes = res; this._openedRej = rej; });
     this._statusOnce = null;
+    this._committed = false; // audit B2
   }
 
   _handle(resp) {
@@ -176,6 +185,7 @@ class TranscribeSession {
   }
 
   async sendCommit() {
+    this._committed = true; // audit B2: gate server-pushed finals on our commit
     await this._write({ commit: 1 /* TRUE */ });
   }
 
@@ -237,6 +247,7 @@ function wavToChunks(buf, targetMs = CHUNK_MS) {
     const id = buf.toString("ascii", pos, pos + 4);
     const size = buf.readUInt32LE(pos + 4);
     if (id === "fmt ") {
+      if (pos + 26 > buf.length) throw new Error("wav: truncated fmt chunk"); // audit A4
       fmt = {
         format: buf.readUInt16LE(pos + 8),
         channels: buf.readUInt16LE(pos + 10),
@@ -247,8 +258,14 @@ function wavToChunks(buf, targetMs = CHUNK_MS) {
     pos += 8 + size + (size % 2);
   }
   if (!fmt || dataOff < 0) throw new Error("wav: missing fmt/data");
+  if (fmt.format !== 1) throw new Error(`wav: expected PCM (format 1), got ${fmt.format}`);      // audit A2
+  if (fmt.channels !== 1) throw new Error(`wav: expected mono, got ${fmt.channels} channel(s)`); // audit A3
   if (fmt.sampleRate !== SAMPLE_RATE) throw new Error(`wav: expected ${SAMPLE_RATE} Hz, got ${fmt.sampleRate}`);
   if (fmt.bits !== 16) throw new Error("wav: expected 16-bit PCM");
+  // audit A1: header data length is a 32-bit claim — never trust it over the buffer
+  if (dataOff + dataLen > buf.length)
+    throw new Error(`wav: data chunk claims ${dataLen} bytes but only ${buf.length - dataOff} remain`);
+  if (dataLen <= 0) throw new Error("wav: empty data chunk");
   const chunkBytes = targetMs * BYTES_PER_MS;
   const out = [];
   for (let off = dataOff; off < dataOff + dataLen; off += chunkBytes) {

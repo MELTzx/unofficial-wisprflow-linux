@@ -46,6 +46,21 @@ function isAuthError(err) {
  *   onLevel:        optional (level) => void — peak 0..1 at ~20 Hz while
  *                   recording (drives the pill's Level D-Bus signal).
  */
+/**
+ * Audit B1: neutralize control characters in cloud transcripts before they
+ * reach any injection layer or log line. X11 XTEST maps \\n to Return and
+ * \\t to Tab (x11helper.js) — a transcript ending "rm -rf ~/x\\n" typed into
+ * a focused terminal would execute. Clipboard/uinput paths are equally
+ * exposed. Keep printable text (incl. unicode letters) intact.
+ */
+function sanitizeTranscript(text) {
+  return String(text)
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")   // C0, DEL, C1 -> space
+    .replace(/[\u2028\u2029]/g, " ")                     // line/paragraph separators
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
+    .trim() || " ";
+}
+
 function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log = console.log, onExit, onTranscript, onError, onStateChange, onLevel } = {}) {
   const parsed = parseHotkey(cfg.hotkey);
   const label = hotkeyLabel(parsed);
@@ -141,7 +156,12 @@ function createDaemon({ cfg, sessionFactory, audioOpener, injectApi, status, log
         await new Promise((r) => setTimeout(r, 100));
       }
       const res = sess.finalResult;
-      const text = res?.output?.plaintext ?? res?.output?.content ?? null;
+      const rawText = res?.output?.plaintext ?? res?.output?.content ?? null;
+      // audit B1: cloud text may carry control characters that injection
+      // layers map to real keys (Return/Tab on X11, uinput on Wayland).
+      // Neutralize C0/C1/DEL, line separators and bidi/zero-width
+      // overrides before anything is typed, pasted, replied or logged.
+      const text = rawText === null ? null : sanitizeTranscript(rawText);
       if (!text) {
         const st = sess._statusOnce;
         if (st && st.code !== 0) throw new Error(`stream closed (${st.code}): ${st.details}`);
@@ -336,14 +356,15 @@ async function runDaemonWayland({ cfg, cfgPath, sel, log, sourceOverride, status
   // material ("ok|critical|expired <iso-expiry> <email>" / "none" /
   // "renewed"|"not-needed"|"failed: …").
   d.tokenInfo = () => {
+    // audit D-3: state + expiry only. The account email was previously
+    // disclosed to any session-bus caller; it stays in CLI diagnostics.
     const t = auth.loadToken();
     if (!t?.access_token) return "none";
     const exp = auth.jwtExpiresAt(t.access_token);
-    const email = t.email ?? "";
-    if (exp === null) return `ok unknown ${email}`.trim();
+    if (exp === null) return "ok unknown";
     const days = (exp - Date.now()) / 86400000;
     const state = days <= 0 ? "expired" : days < 1 ? "critical" : "ok";
-    return `${state} ${new Date(exp).toISOString()} ${email}`.trim();
+    return `${state} ${new Date(exp).toISOString()}`;
   };
   d.renewToken = async () => {
     const t = auth.loadToken();

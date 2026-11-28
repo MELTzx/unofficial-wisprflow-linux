@@ -41,6 +41,20 @@ const OBJECT_PATH = '/dev/bravix/WisprCleanroom';
 const CLIPBOARD_RESTORE_MS = 400;
 const PASTE_DELAY_MS = 120; // let set_text land before Ctrl+V
 
+/**
+ * Audit B1/C14: strip control characters and bidi/zero-width overrides from
+ * anything heading for uinput keystrokes or the clipboard. Cloud-controlled
+ * transcripts must never synthesize Return/Tab/Escape or reorder visible
+ * text (Trojan-Source). Printable text passes through unchanged.
+ */
+function sanitizeForTyping(text) {
+    return String(text)
+        .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')   // C0, DEL, C1
+        .replace(/[\u2028\u2029]/g, ' ')                    // line/para separators
+        .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+        .trim();
+}
+
 // recording pill geometry
 const PILL_W = 180;
 const PILL_H = 44;
@@ -355,7 +369,9 @@ export default class WisprCleanroomExtension extends Extension {
                 return [r];
             };
             try {
-                this._log(`toggle raw reply: ${JSON.stringify(res)} (type ${typeof res}, len ${res?.length ?? 'n/a'})`);
+                // audit D-1: shape only — never log the reply body (full
+                // transcript would land in the gnome-shell journal)
+                this._log(`toggle reply shape: ${typeof res} len ${res?.length ?? 'n/a'}`);
             } catch (e) {}
             const tuple = deref(res);
             let a0 = tuple?.[0], a1 = tuple?.[1];
@@ -776,6 +792,7 @@ export default class WisprCleanroomExtension extends Extension {
      *   4. ~150 ms later restore the stashed clipboard text
      */
     _paste(text) {
+        if (String(text).length > 8192) { this._log(`paste truncated to 8 KiB (audit C5)`); text = String(text).slice(0, 8192); }
         // PRIMARY: ydotool type — real key events, no clipboard involvement,
         // identical UX to Wispr Flow (text appears at cursor, clipboard
         // untouched). Clipboard+Ctrl+V remains the fallback path.
@@ -793,7 +810,7 @@ export default class WisprCleanroomExtension extends Extension {
     _typeWithYdotool(text) {
         // ydotool v0.2+: 'type -- TEXT'; Ubuntu's 0.1.8: 'type TEXT' (the
         // '--' is treated as a literal arg and nothing is typed). Try both.
-        const safe = String(text).replace(/[\x00\r\n]/g, ' ');
+        const safe = sanitizeForTyping(text);
         const attempt = (args) => new Promise((resolve) => {
             try {
                 const sub = Gio.Subprocess.new(
@@ -805,9 +822,13 @@ export default class WisprCleanroomExtension extends Extension {
                 });
             } catch (e) { resolve(false); }
         });
-        return attempt(['type', '--', safe]).then((ok) => {
+        // audit C3: never drop the '--' terminator — a transcript starting
+        // with '-' could be flag-parsed by ydotool. If the guarded form
+        // fails, prepend a space so the text can never begin with '-'.
+        const guarded = safe.startsWith('-') ? ' ' + safe : safe;
+        return attempt(['type', '--', guarded]).then((ok) => {
             if (ok) { this._log(`typed ${safe.length} chars via ydotool (v2 syntax)`); return true; }
-            return attempt(['type', safe]).then((ok2) => {
+            return attempt(['type', '--', ' ' + guarded]).then((ok2) => {
                 if (ok2) this._log(`typed ${safe.length} chars via ydotool (0.1.8 syntax)`);
                 else this._log('ydotool type failed both syntaxes');
                 return ok2;
@@ -820,7 +841,7 @@ export default class WisprCleanroomExtension extends Extension {
             const clipboard = St.Clipboard.get_default();
             clipboard.get_text(St.ClipboardType.CLIPBOARD, (cb, saved) => {
                 this._savedClip = saved ?? '';
-                clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
+                clipboard.set_text(St.ClipboardType.CLIPBOARD, sanitizeForTyping(text));
                 // set_text is asynchronous — give it a beat to propagate to
                 // the clipboard manager BEFORE synthesizing the paste,
                 // otherwise Ctrl+V reads the OLD clipboard content (Melvin
@@ -834,7 +855,16 @@ export default class WisprCleanroomExtension extends Extension {
                     // restore AFTER the paste event has been delivered AND
                     // the app has read the clipboard.
                     GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLIPBOARD_RESTORE_MS, () => {
-                        clipboard.set_text(St.ClipboardType.CLIPBOARD, this._savedClip ?? '');
+                        // audit C11: restore ONLY if the clipboard still holds
+                        // what we set — never clobber a copy the user made
+                        // during the paste window.
+                        clipboard.get_text(St.ClipboardType.CLIPBOARD, (cb3, cur) => {
+                            if (String(cur ?? '') === String(sanitizeForTyping(text))) {
+                                clipboard.set_text(St.ClipboardType.CLIPBOARD, this._savedClip ?? '');
+                            } else {
+                                this._log('clipboard changed during paste — leaving it alone');
+                            }
+                        });
                         return GLib.SOURCE_REMOVE;
                     });
                     return GLib.SOURCE_REMOVE;

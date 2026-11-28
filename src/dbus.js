@@ -205,7 +205,11 @@ async function startDbusService({
 
     let reply;
     try {
-      reply = await bus.requestName(BUS_NAME, dbus.NameFlag.ALLOW_REPLACEMENT | dbus.NameFlag.DO_NOT_QUEUE);
+      // Audit A-F2: DO_NOT_QUEUE alone (no ALLOW_REPLACEMENT) — the name
+      // cannot be stolen by a same-session impostor while we run. Reconnect
+      // and systemd-restart flows are unaffected (socket close releases the
+      // name; a fresh connection re-requests it as PRIMARY_OWNER).
+      reply = await bus.requestName(BUS_NAME, dbus.NameFlag.DO_NOT_QUEUE);
     } catch (e) {
       try { bus.disconnect(); } catch {}
       throw e;

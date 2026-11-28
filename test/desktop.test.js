@@ -146,7 +146,7 @@ test("install-desktop.sh renders the unit with absolute repo paths + enables it"
   const unit = fs.readFileSync(path.join(home, ".config/systemd/user/wispr-cleanroom.service"), "utf8");
   assert.ok(unit.includes(`WorkingDirectory=${ROOT}`), "WorkingDirectory must be the repo abs path");
   const nodeBin = spawnSync("which", ["node"], { encoding: "utf8" }).stdout.trim();
-  assert.ok(unit.includes(`ExecStart=${nodeBin} ${ROOT}/src/cli.js daemon`), "ExecStart must be absolute node + repo cli.js");
+  assert.ok(unit.includes(`ExecStart=${nodeBin} "${ROOT}"/src/cli.js daemon`), "ExecStart must be absolute node + repo cli.js");
   assert.ok(!unit.includes("%h"), "no %h placeholder may remain in the installed unit");
 
   // systemctl was driven through the user manager
@@ -168,9 +168,10 @@ test("install-desktop.sh renders the unit with absolute repo paths + enables it"
   assert.strictEqual(d.Comment, "Voice dictation (clean-room)");
   assert.strictEqual(d.Icon, "wispr-cleanroom", "Icon must be an icon-name, not a path");
   assert.strictEqual(d.Terminal, "false");
-  assert.strictEqual(d.Exec, path.join(ROOT, "scripts", "wispr-app.sh"), "Exec must be the repo launcher");
-  assert.ok(fs.existsSync(d.Exec), "Exec target must exist");
-  fs.accessSync(d.Exec, fs.constants.X_OK);
+  // audit EXT-02: Exec now quotes the repo path (valid for paths with spaces)
+  assert.strictEqual(d.Exec, `"${ROOT}"/scripts/wispr-app.sh`, "Exec must be the repo launcher");
+  assert.ok(fs.existsSync(d.Exec.replace(/"/g, "")), "Exec target must exist");
+  fs.accessSync(d.Exec.replace(/"/g, ""), fs.constants.X_OK);
   for (const kw of ["wisprflow", "wispr", "dictation", "voice", "speech", "text"]) {
     assert.ok((d.Keywords || "").split(";").includes(kw), `Keywords must include ${kw}`);
   }

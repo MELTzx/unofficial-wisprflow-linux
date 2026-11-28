@@ -58,8 +58,9 @@ NODE_BIN="$(command -v node || echo /usr/bin/node)"
 # Rewrite the unit with absolute paths so it runs regardless of where the
 # template's %h placeholder pointed. Regen on every run → repo moves are picked up.
 mkdir -p "$CONF_DIR"
+# audit EXT-02: quote paths so repo locations with spaces render valid units
 sed -e "s|^WorkingDirectory=.*$|WorkingDirectory=$REPO|" \
-    -e "s|^ExecStart=.*$|ExecStart=$NODE_BIN $REPO/src/cli.js daemon|" \
+    -e "s|^ExecStart=.*$|ExecStart=$NODE_BIN \"$REPO\"/src/cli.js daemon|" \
     "$REPO/$UNIT" >"$CONF_DIR/$UNIT"
 chmod 644 "$CONF_DIR/$UNIT"
 say "unit: $CONF_DIR/$UNIT (WorkingDirectory=$REPO)"
@@ -91,7 +92,7 @@ Name=Wispr Flow
 GenericName=Voice Dictation
 Comment=Voice dictation (clean-room)
 Icon=$ICON_NAME
-Exec=$REPO/scripts/wispr-app.sh
+Exec="$REPO"/scripts/wispr-app.sh
 Terminal=false
 Categories=Utility;Accessibility;
 Keywords=wisprflow;wispr;dictation;voice;speech;text;

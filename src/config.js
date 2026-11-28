@@ -11,7 +11,8 @@
  *   "notify": true,           // notify-send in addition to console
  *   "inject_newline": false,  // append \n after transcript
  *   "max_rec_seconds": 60,
- *   "basetenKey": ""          // required for cloud transcription; see README
+ *   "basetenKey": "",         // required for cloud transcription; see README
+ *   "log_transcript": false   // log transcript fragments in status lines (audit D-2)
  * }
  */
 const fs = require("fs");
@@ -28,6 +29,7 @@ const DEFAULTS = Object.freeze({
   inject_newline: false,
   max_rec_seconds: 60,
   basetenKey: "",            // your own Baseten API key (never commit it)
+  log_transcript: false,     // audit D-2: log transcript fragments (default off)
 });
 
 function configDir() {
@@ -40,6 +42,8 @@ function configPath() { return path.join(configDir(), "config.json"); }
 function deepMerge(base, over) {
   const out = { ...base };
   for (const [k, v] of Object.entries(over || {})) {
+    // audit CFG-01: never let JSON keys touch the prototype chain
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
     if (v && typeof v === "object" && !Array.isArray(v) &&
         base[k] && typeof base[k] === "object" && !Array.isArray(base[k])) {
       out[k] = deepMerge(base[k], v);

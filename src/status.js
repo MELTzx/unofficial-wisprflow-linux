@@ -41,7 +41,10 @@ function makeStatus(cfg = {}, { sink = process.stdout, notifier = notifySend } =
       if (useNotify) notifier("Wispr dictation", "transcribing…");
     },
     injected(n, text) {
-      write(`✓ injected ${n} chars: "${truncate(text)}"`);
+      // audit D-2: transcript prefix is off by default — journals keep
+      // only the char count unless the user opts in via config.log_transcript
+      const prefix = cfg.log_transcript ? `: "${truncate(text)}"` : "";
+      write(`✓ injected ${n} chars${prefix}`);
       if (useNotify) notifier("Wispr dictation", `injected ${n} chars`);
     },
     error(msg) {
