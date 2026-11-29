@@ -32,8 +32,8 @@ Not affiliated with, endorsed by, or supported by Wispr Flow. See
 ### 1. Get the app + dependencies
 
 ```bash
-git clone https://github.com/MELTzx/wispr-flow-linux-cleanroom.git
-cd wispr-flow-linux-cleanroom
+git clone https://github.com/MELTzx/unofficial-wisprflow-linux.git
+cd unofficial-wisprflow-linux
 npm ci
 ```
 
