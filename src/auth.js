@@ -92,11 +92,13 @@ async function pollOnce(deviceCode) {
  */
 async function deviceLogin(log = console.log, opts = {}) {
   const signal = opts.signal ?? null;
+  const onUrl = opts.onUrl ?? null; // daemon GUI renewal: open browser for the user
   const deviceCode = crypto.randomUUID();
   const url = `${LOGIN_BASE}/login?device_code=${encodeURIComponent(deviceCode)}&auto_signin=true&skip_default_trial=true`;
   log("=== Wispr Flow clean-room device login ===");
   log("Open this URL in a browser, sign in, and approve this device:");
   log(`  ${url}`);
+  if (onUrl) { try { await onUrl(url); } catch (e) { log(`[auth] browser open failed: ${e.message}`); } }
   log(`Code expires in ${DEVICE_CODE_TTL_MS / 60000} min. Polling...`);
   const start = Date.now();
   while (Date.now() - start < Math.min(POLL_MAX_MS, DEVICE_CODE_TTL_MS)) {

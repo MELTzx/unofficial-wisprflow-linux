@@ -383,12 +383,41 @@ async function runDaemonWayland({ cfg, cfgPath, sel, log, sourceOverride, status
     const state = days <= 0 ? "expired" : days < 1 ? "critical" : "ok";
     return `${state} ${new Date(exp).toISOString()}`;
   };
+  // GUI "Renew now" (panel + prefs): silent renewal first; if the server
+  // refuses (fully expired pair — exactly the case the GUI needs to handle),
+  // run the interactive device-code login from the daemon itself: xdg-open
+  // the approval URL, poll, save. The user approves in the browser; the
+  // daemon (and any live session factory) picks up the fresh token. This is
+  // the same flow `node src/cli.js login` runs — now reachable from the GUI.
+  let loginInFlight = null;
   d.renewToken = async () => {
     const t = auth.loadToken();
     const exp = t?.access_token ? auth.jwtExpiresAt(t.access_token) : null;
     if (exp !== null && exp - Date.now() >= auth.REFRESH_MARGIN_MS) return "not-needed";
+    if (loginInFlight) return "login already in progress — approve it in the browser";
     const nt = await auth.silentRenew(log);
-    return nt ? "renewed" : "failed: server refused silent renewal — use `node src/cli.js login`";
+    if (nt) return "renewed";
+    loginInFlight = (async () => {
+      try {
+        const it = await auth.deviceLogin(log, {
+          onUrl: async (url) => {
+            const { spawn } = require("child_process");
+            await new Promise((res) => {
+              const p = spawn("xdg-open", [url], { stdio: "ignore", detached: true });
+              p.on("error", () => res()); p.on("spawn", () => res());
+              p.unref();
+            });
+          },
+        });
+        return it ? "renewed (browser login)" : "failed";
+      } catch (e) {
+        log(`[daemon] GUI login failed: ${e.message}`);
+        return `failed: ${e.message}`;
+      } finally {
+        loginInFlight = null;
+      }
+    })();
+    return loginInFlight;
   };
 
   const svc = await startDbusService({

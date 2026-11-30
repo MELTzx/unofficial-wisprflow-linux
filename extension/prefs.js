@@ -121,6 +121,8 @@ export default class WisprCleanroomPreferences extends ExtensionPreferences {
             const p = this._diagCall('RenewToken', 's');
             p.then((r) => {
                 tokenValue.label = r === 'renewed' ? 'renewed ✓'
+                    : r === 'renewed (browser login)' ? 'renewed via browser ✓'
+                    : r.startsWith('login already') ? 'login already in progress — approve in browser'
                     : r === 'not-needed' ? 'still fresh — no renewal needed'
                     : r.startsWith('failed') ? r : r;
                 refresh();

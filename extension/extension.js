@@ -451,7 +451,9 @@ export default class WisprCleanroomExtension extends Extension {
                 : typeof raw?.unpack === 'function' ? String(raw.unpack())
                 : String(raw ?? 'failed: unknown');
             const human = r === 'renewed' ? 'login token renewed'
+                : r === 'renewed (browser login)' ? 'token renewed — approve the browser login if it just opened'
                 : r === 'not-needed' ? 'token still fresh — renewal not needed'
+                : r.startsWith('login already') ? 'login already in progress — approve it in the browser'
                 : `renewal failed: ${r.replace(/^failed:\s*/, '')}`;
             this._notify('Wispr dictation', human);
         }).catch((e) => {
