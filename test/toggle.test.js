@@ -8,6 +8,9 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const { createDaemon } = require("../src/daemon");
 const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
 const CFG = {
   hotkey: "ctrl+alt+space", backend: "auto", audio: { source: "auto" },
@@ -51,6 +54,20 @@ function makeD(overrides = {}) {
   });
   return { d, sink, injected };
 }
+
+
+// hermetic token (never ride the real ~/.config token — it expired and broke the suite)
+function seedFakeToken() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-toggle-test-"));
+  process.env.WISPR_CLEANROOM_CONFIG = dir;
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const jwt = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "test-user", exp: 4102444800 })}.sig`;
+  fs.writeFileSync(path.join(dir, "auth.json"), JSON.stringify({
+    access_token: jwt, refresh_token: "fake-refresh", user_id: "test-user", email: "test@example.com",
+  }));
+  return dir;
+}
+seedFakeToken();
 
 test("toggle: idle -> recording", async () => {
   const { d } = makeD();

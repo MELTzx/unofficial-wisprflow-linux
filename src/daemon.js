@@ -258,10 +258,27 @@ async function runDaemon({ log = console.log, sourceOverride } = {}) {
   ensureDefaultConfig();
   const status = makeStatus(cfg, { sink: process.stdout });
 
-  const token = auth.loadToken();
+  let token = auth.loadToken();
   if (!token) { log("re-login required: node src/cli.js login"); process.exit(0); }
-  const exp = auth.jwtExpiresAt(token.access_token);
-  if (exp !== null && exp <= Date.now()) { log("re-login required: node src/cli.js login"); process.exit(0); }
+  let exp = auth.jwtExpiresAt(token.access_token);
+  if (exp !== null && exp <= Date.now()) {
+    // Token expired: try a silent renewal BEFORE demanding an interactive
+    // login. Previously the daemon exited(0) here — exit 0 meant systemd
+    // never restarted it, the name left the bus, and the extension's
+    // "Renew now" could never reach anything ("daemon not running — cannot
+    // renew token"). Renew first, fall back to re-login only if renewal
+    // fails (e.g. refresh token also dead).
+    log("token expired at startup — attempting silent renewal…");
+    const nt = await auth.silentRenew(log);
+    if (nt?.access_token) {
+      token = nt;
+      exp = auth.jwtExpiresAt(nt.access_token);
+      log("token renewed at startup — continuing");
+    } else {
+      log("re-login required: node src/cli.js login (silent renewal failed)");
+      process.exit(0);
+    }
+  }
 
   const sel = inject.selectBackend(process.env, inject.probeSystem());
   // Wayland (GNOME): no X11 grab — the Shell extension owns the hotkey and

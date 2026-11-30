@@ -7,6 +7,9 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const { createDaemon, isAuthError } = require("../src/daemon");
 const { EventEmitter } = require("node:events");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
 const CFG = {
   hotkey: "ctrl+alt+space", hotkey_mode: "hold", backend: "auto", audio: { source: "auto" },
@@ -44,7 +47,28 @@ function fakeInject(transcriptLog) {
   };
 }
 
+
+// hermetic token (audit lesson: never ride the real ~/.config token — the
+// suite silently depended on it and broke the day it expired)
+function seedFakeToken(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wispr-daemon-test-"));
+  const prev = process.env.WISPR_CLEANROOM_CONFIG;
+  process.env.WISPR_CLEANROOM_CONFIG = dir;
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const jwt = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "test-user", exp: 4102444800 })}.sig`;
+  fs.writeFileSync(path.join(dir, "auth.json"), JSON.stringify({
+    access_token: jwt, refresh_token: "fake-refresh", user_id: "test-user", email: "test@example.com",
+  }));
+  t?.after(() => {
+    if (prev === undefined) delete process.env.WISPR_CLEANROOM_CONFIG;
+    else process.env.WISPR_CLEANROOM_CONFIG = prev;
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  });
+  return dir;
+}
+
 function makeD(overrides = {}) {
+  if (!process.env.WISPR_CLEANROOM_CONFIG?.includes("wispr-daemon-test-")) seedFakeToken();
   const sink = { lines: [], write(s) { this.lines.push(s); } };
   const status = require("../src/status").makeStatus({ notify: false }, { sink, notifier: async () => false });
   const injected = [];
